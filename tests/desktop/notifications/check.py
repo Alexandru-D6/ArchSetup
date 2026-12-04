@@ -74,8 +74,25 @@ with (fixture / 'log').open('w+') as log:
         notify('Open panel')
         assert status()['count'] == 2 and status()['toast'] == ''
         ipc('opened', 'false')
-        notify('Action')
-        ipc('invoke')
+        actionable = subprocess.Popen(['notify-send', '--action=default=Open preview',
+                                       'Screenshot saved and copied', 'Screenshot.png'],
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment)
+        try:
+            for attempt in range(150):
+                snapshot = status()
+                if snapshot['count'] == 3 and snapshot['toast'] == '':
+                    break
+                time.sleep(0.05)
+            else:
+                raise AssertionError('The screenshot notification did not move to history')
+            assert actionable.poll() is None
+            ipc('invoke')
+            output, error = actionable.communicate(timeout=5)
+            assert actionable.returncode == 0 and output.strip() == 'default', (output, error)
+        finally:
+            if actionable.poll() is None:
+                actionable.terminate()
+                actionable.wait(timeout=5)
         assert status()['count'] == 2
         ipc('clear')
         assert status()['count'] == 0

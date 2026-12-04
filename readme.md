@@ -172,7 +172,7 @@ preserves existing keyring contents.
 | Super+Comma | Quick settings, theme and wallpaper |
 | Super+N | Notification history |
 | Super+L | Lock the screen |
-| Super+Shift+S | Select a region and copy its screenshot |
+| Super+Shift+S | Select a region, then save and copy it |
 | Super+/ | Searchable shortcut window |
 | Super + right mouse drag | Resize a tiled or floating window |
 | Super+Alt+Left / Right | Shrink / grow window width |

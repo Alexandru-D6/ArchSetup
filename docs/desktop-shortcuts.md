@@ -5,8 +5,8 @@ This list covers the supported non-AI shortcuts from the reference desktop, with
 physical-key/keypad aliases. Existing ArchSetup shortcuts remain compatible.
 
 Super+D stays the launcher; maximize uses Super+Alt+D. Super+Equal stays the
-calculator; zoom-in uses Ctrl+Super+Equal. Super+Shift+S selects a region and copies
-the screenshot to the clipboard; Ctrl+Super+Shift+S and Print also select a region.
+calculator; zoom-in uses Ctrl+Super+Equal. Super+Shift+S saves and copies a selected
+region. Ctrl+Super+Shift+S and Print copy a selected region.
 Super+Alt+S moves a window to scratch. Super+Space remains reserved for
 keyboard-layout switching.
 
@@ -122,7 +122,7 @@ Quickshell configuration, not upstream code.
 | Super + Print | Focused-monitor screenshot |
 | Ctrl + Print | Save and copy focused-monitor screenshot |
 | Ctrl + Shift + Print | Save and copy screen snip |
-| Super + Shift + S | Screen snip |
+| Super + Shift + S | Save and copy screen snip |
 | Ctrl + Super + Shift + S | Screen snip |
 | Super + Shift + X | Read screen text into clipboard |
 | Super + Shift + R | Start / stop region recording |

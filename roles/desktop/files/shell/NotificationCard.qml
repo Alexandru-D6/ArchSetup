@@ -7,8 +7,15 @@ Rectangle {
     required property var theme
     required property var notification
     property bool compact: false
+    signal defaultActionInvoked()
     // The freedesktop notification protocol defines critical urgency as 2.
     readonly property bool critical: notification?.urgency === 2
+    readonly property var defaultAction: (notification?.actions || []).find(action => action.identifier === "default")
+    function invoke(action) {
+        if (!action) return;
+        if (action.identifier === "default") defaultActionInvoked();
+        action.invoke();
+    }
     implicitHeight: contents.implicitHeight + 24
     radius: 18
     color: critical ? theme.accent : theme.raised
@@ -18,6 +25,12 @@ Rectangle {
         accent: critical ? theme.accentText : theme.accent, accentText: critical ? theme.accent : theme.accentText})
     border.width: critical ? 2 : 1
     border.color: theme.accent
+    MouseArea {
+        anchors.fill: parent
+        enabled: !!card.defaultAction
+        cursorShape: Qt.PointingHandCursor
+        onClicked: card.invoke(card.defaultAction)
+    }
     ColumnLayout {
         id: contents
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
@@ -42,7 +55,7 @@ Rectangle {
                     required property var modelData
                     theme: card.controlsTheme
                     text: modelData.text || (modelData.identifier === "default" ? "Open" : "Action")
-                    onClicked: modelData.invoke()
+                    onClicked: card.invoke(modelData)
                 }
             }
         }

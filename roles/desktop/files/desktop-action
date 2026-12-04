@@ -312,7 +312,16 @@ def screenshot(action):
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / ('Screenshot_' + datetime.now().strftime('%Y-%m-%d_%H-%M-%S_%f') + '.png')
         path.write_bytes(data)
-        run('notify-send', 'Screenshot saved and copied', str(path))
+        selected = capture('notify-send', '--action=default=Open preview', 'Screenshot saved and copied', str(path))
+        if selected.strip() != 'default':
+            return
+        try:
+            if not path.is_file():
+                raise FileNotFoundError(f'Screenshot unavailable at {path}')
+            subprocess.Popen(['imv', '-s', 'shrink', '--', str(path)], start_new_session=True,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError as error:
+            run('notify-send', 'Could not open screenshot preview', str(error))
     else:
         run('notify-send', 'Screenshot copied', 'Paste it into an application to save or share.')
 

@@ -140,9 +140,15 @@ Item {
         function test_notifications_and_dnd() {
             mouseClick(findChild(center, "dnd")); compare(dnd.count, 1);
             verify(!findChild(center, "clear").enabled);
-            center.notifications = [{appName: "Test", summary: "Notification", body: "Body", actions: []}];
+            let opened = false;
+            center.notifications = [{appName: "Test", summary: "Screenshot saved and copied", body: "Screenshot.png",
+                actions: [{identifier: "default", text: "Open preview", invoke: () => { opened = true; }}]}];
             wait(20); mouseClick(findChild(center, "clear")); compare(clear.count, 1);
-            compare(findChild(center, "notifications").count, 1);
+            const notifications = findChild(center, "notifications");
+            compare(notifications.count, 1);
+            mouseClick(notifications.itemAtIndex(0), 32, 54);
+            compare(opened, true);
+            compare(close.count, 1);
         }
     }
 }

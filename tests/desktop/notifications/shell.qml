@@ -4,6 +4,12 @@ import Quickshell.Io
 
 ShellRoot {
     NotificationSource { id: notifications; profile: Quickshell.shellDir }
+    NotificationCard {
+        id: card
+        visible: false
+        notification: notifications.notifications[0] || null
+        theme: ({uiFont: "DejaVu Sans", textColor: "black", raised: "white", accent: "blue", accentText: "white"})
+    }
     QtObject { id: fakeAudio; property real volume: 0.5; property bool muted: false }
     VolumeSource {
         id: volumeSource
@@ -19,7 +25,7 @@ ShellRoot {
         function quiet(enabled: bool): void { notifications.dnd = enabled; }
         function opened(enabled: bool): void { notifications.panelOpen = enabled; }
         function clear(): void { notifications.clear(); }
-        function invoke(): void { notifications.notifications[0].actions[0].invoke(); }
+        function invoke(): void { card.invoke(card.defaultAction); }
         function battery(level: string, percentage: int): void { notifications.notifyBattery(level, percentage, 3); }
         function volume(percentage: int, muted: bool): void { notifications.notifyVolume(percentage, muted); }
         function resetAudio(level: real, muted: bool): void { fakeAudio.volume = level; fakeAudio.muted = muted; }

@@ -264,6 +264,7 @@ FocusScope {
                 delegate: NotificationCard {
                     required property var modelData
                     width: notificationList.width; theme: center; notification: modelData
+                    onDefaultActionInvoked: center.closed()
                 }
             }
         }

@@ -427,8 +427,13 @@ to load the new settings.
 The Wi-Fi and Bluetooth arrows open connections inside the side panel. Audio
 mixer opens its native configuration application. Brightness remains
 available through the brightness keyboard shortcuts.
-Screenshot actions copy PNG data to the clipboard. Clipboard history offers an
-explicit clear action. The emoji picker ships a small editable starter list.
+Screenshot actions copy PNG data to the clipboard. Ctrl+Print captures the focused
+monitor. Super+Shift+S and Ctrl+Shift+Print capture a selected region. These shortcuts
+save the PNG in the `Screenshots` subfolder of your Pictures directory. Click the
+screenshot notification or its **Open preview** button to open the image in `imv`
+from the popup or notification history.
+Clipboard history offers an explicit clear action. The emoji picker ships a small
+editable starter list.
 The Power button, Ctrl+Alt+Delete and Super+Shift+Escape open a full-screen session
 overlay with a centered two-row icon grid. It offers Lock, Suspend, Log out, Task
 manager, Settings, Shut down, Restart and BIOS / UEFI. Settings is the bottom-left

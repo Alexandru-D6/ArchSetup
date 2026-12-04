@@ -413,6 +413,63 @@ else:
                 self.actions.main(action)
                 run.assert_not_called()
 
+    def test_saved_screenshot_opens_viewer_only_on_notification_click(self):
+        pictures = self.profile / 'My Pictures'
+        bindings = json.loads((self.profile / 'shortcuts.json').read_text())
+        snip = next(binding for binding in bindings if binding['key'] == 'SUPER + SHIFT + S')
+        self.assertEqual(snip['action'], 'screenshot-region-save')
+        for action, capture_args, viewer_error, selected in [
+            ('screenshot-save', ('-o', 'DP-1'), None, ''),
+            (snip['action'], ('-g', '0,0 100x100'), None, ''),
+            (snip['action'], ('-g', '0,0 100x100'), None, 'default\n'),
+            ('screenshot-save', ('-o', 'DP-1'), FileNotFoundError('imv'), 'default\n'),
+        ]:
+            with (
+                self.subTest(action=action, selected=selected, viewer_error=viewer_error),
+                patch.object(self.actions, 'media_directory', return_value=pictures),
+                patch.object(self.actions, 'capture') as capture,
+                patch.object(self.actions.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '0,0 100x100\n')),
+                patch.object(self.actions, 'run', return_value=subprocess.CompletedProcess([], 0, b'png-data')) as run,
+                patch.object(self.actions.subprocess, 'Popen') as viewer,
+            ):
+                def capture_notification(command, *args):
+                    if command == 'hyprctl':
+                        return '[{"name":"DP-1","focused":true}]'
+                    self.assertEqual(command, 'notify-send')
+                    self.assertEqual(args[:2], ('--action=default=Open preview', 'Screenshot saved and copied'))
+                    viewer.assert_not_called()
+                    path = Path(args[2])
+                    self.assertEqual(path.parent, pictures / 'Screenshots')
+                    self.assertEqual(path.read_bytes(), b'png-data')
+                    self.assertEqual(run.call_args.args, ('wl-copy', '--type', 'image/png'))
+                    self.assertEqual(run.call_args.kwargs['input'], b'png-data')
+                    return selected
+
+                capture.side_effect = capture_notification
+                viewer.side_effect = viewer_error
+                self.actions.main(action)
+                self.assertEqual(run.call_args_list[0].args, ('grim', *capture_args, '-'))
+                self.assertEqual(capture.call_args.args[:3], ('notify-send', '--action=default=Open preview', 'Screenshot saved and copied'))
+                if selected:
+                    viewer.assert_called_once_with(['imv', '-s', 'shrink', '--', capture.call_args.args[3]],
+                                                   start_new_session=True, stdin=subprocess.DEVNULL,
+                                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                else:
+                    viewer.assert_not_called()
+                if viewer_error:
+                    run.assert_called_with('notify-send', 'Could not open screenshot preview', 'imv')
+
+    def test_clipboard_only_screenshot_does_not_open_viewer(self):
+        with (
+            patch.object(self.actions, 'run', return_value=subprocess.CompletedProcess([], 0, b'png-data')) as run,
+            patch.object(self.actions, 'media_directory') as media_directory,
+            patch.object(self.actions.subprocess, 'Popen') as viewer,
+        ):
+            self.actions.main('screenshot-full')
+            self.assertEqual(run.call_args_list[1].args, ('wl-copy', '--type', 'image/png'))
+            media_directory.assert_not_called()
+            viewer.assert_not_called()
+
     def test_ocr_keeps_captured_data_in_local_process_stdin(self):
         with patch.object(self.actions.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '0,0 100x100\n')), patch.object(self.actions, 'run') as run:
             run.side_effect = [subprocess.CompletedProcess([], 0, b'png-data'),
@@ -677,12 +734,12 @@ else:
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_control_center_notification_protocol(self):
-        if not all(shutil.which(command) for command in ['qs', 'gdbus', 'dbus-run-session']):
-            self.skipTest('Quickshell and D-Bus tools are required')
+        if not all(shutil.which(command) for command in ['qs', 'gdbus', 'dbus-run-session', 'notify-send']):
+            self.skipTest('Quickshell, D-Bus tools and notify-send are required')
         fixture = self.profile / 'notification-validation'
         shutil.copytree(Path(__file__).parent / 'notifications', fixture)
-        shutil.copy2(self.profile / 'shell/NotificationSource.qml', fixture / 'NotificationSource.qml')
-        shutil.copy2(self.profile / 'shell/VolumeSource.qml', fixture / 'VolumeSource.qml')
+        for component in ['NotificationSource', 'VolumeSource', 'NotificationCard', 'SettingsButton']:
+            shutil.copy2(self.profile / 'shell' / f'{component}.qml', fixture)
         result = subprocess.run(['dbus-run-session', '--', sys.executable, str(fixture / 'check.py'), str(fixture)],
                                 capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

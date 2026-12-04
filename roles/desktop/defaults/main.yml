@@ -84,6 +84,7 @@ archsetup_desktop_packages:
   - wl-clipboard
   - cliphist
   - grim
+  - imv
   - wf-recorder
   - libpulse
   - tesseract-data-eng
