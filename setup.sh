@@ -13,7 +13,7 @@ Commands:
   bootstrap  Install Ansible prerequisites and the declared collections.
   check      Preview packages and any enabled desktop profile.
   install    Install packages and any enabled desktop profile.
-  upgrade    Perform an explicit full Arch system upgrade.
+  upgrade    Perform a full Arch system upgrade with detailed output.
   verify     Check packages and any enabled desktop profile.
 EOF
 }
@@ -83,7 +83,7 @@ case "${setup_command}" in
     ;;
   upgrade)
     shift
-    run_playbook playbooks/upgrade.yml "$@"
+    ANSIBLE_VERBOSITY="${ANSIBLE_VERBOSITY:-1}" run_playbook playbooks/upgrade.yml --diff "$@"
     ;;
   verify)
     shift

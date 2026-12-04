@@ -262,7 +262,8 @@ To install the additional command-line tool set without enabling the desktop, ru
 supports full upgrades, that initial prerequisite installation uses `pacman -Syu`.
 `install` does not refresh package databases or upgrade packages; it only ensures the
 declared tools are present. Use `./setup.sh upgrade` separately for a deliberate
-full system upgrade. Supply normal Ansible options after each command, such as
+full system upgrade. The upgrade command shows Pacman’s output and package version
+changes. Supply normal Ansible options after each command, such as
 `./setup.sh install --ask-become-pass`.
 
 Run bootstrap as root when sudo is not yet installed. Later commands can run as a
