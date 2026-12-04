@@ -32,8 +32,8 @@ def run(*args, **kwargs):
         kwargs.setdefault('stderr', subprocess.DEVNULL)
     return subprocess.run(args, check=True, **kwargs)
 
-def capture(*args):
-    return run(*args, stdout=subprocess.PIPE, text=True).stdout
+def capture(*args, errors=None):
+    return run(*args, stdout=subprocess.PIPE, text=True, errors=errors).stdout
 
 
 def change_volume(change):
@@ -217,7 +217,7 @@ def control_popup(listener, descriptor, name, stopped):
             except (OSError, ValueError):
                 continue
 
-def popup(name, args, *, input=None, **kwargs):
+def popup(name, args, *, input=None, namespace_flag=True, **kwargs):
     signature = os.environ.get('HYPRLAND_INSTANCE_SIGNATURE')
     if not signature: raise ValueError('Desktop popups must run inside Hyprland')
     namespace = 'archsetup-popup-' + hashlib.sha256((signature + str(ROOT)).encode()).hexdigest()[:16]
@@ -225,7 +225,10 @@ def popup(name, args, *, input=None, **kwargs):
     path = runtime / (namespace + '.json')
     socket_path = runtime / (namespace + '.sock')
     guard_path = runtime / (namespace + '.lock')
-    args = [*args, '--namespace=' + namespace]
+    if namespace_flag:
+        args = [*args, '--namespace=' + namespace]
+    else:
+        kwargs['env'] = dict(kwargs.get('env', os.environ), ARCHSETUP_POPUP_NAMESPACE=namespace)
     with guard_path.open('a') as guard:
         fcntl.flock(guard, fcntl.LOCK_EX)
         if close_popup(socket_path) == name:
@@ -278,6 +281,138 @@ def menu(lines, prompt):
     if result.returncode != 0:
         return None
     return result.stdout.rstrip('\n')
+
+def fit_clipboard_thumbnail(loader, width, height):
+    # Keep up to three pixels per logical pixel in the 256 × 192 image tiles.
+    scale = min(1, 768 / width, 576 / height)
+    if scale < 1:
+        loader.set_size(max(1, round(width * scale)), max(1, round(height * scale)))
+
+def clipboard_entry_type(data, path):
+    import gi
+    gi.require_version('GdkPixbuf', '2.0')
+    from gi.repository import GdkPixbuf, Gio, GLib
+
+    content_type, _ = Gio.content_type_guess(None, data)
+    if not content_type.startswith('image/'):
+        return 'text'
+    try:
+        loader = GdkPixbuf.PixbufLoader()
+        loader.connect('size-prepared', fit_clipboard_thumbnail)
+        try:
+            loader.write(data)
+        finally:
+            loader.close()
+        loader.get_pixbuf().savev(str(path), 'png', [], [])
+    except GLib.Error:
+        return 'unavailable'
+    return 'image'
+
+def clipboard_database():
+    result = run('cliphist', 'version', stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    for line in (result.stdout + '\n' + result.stderr).splitlines():
+        name, _, value = line.partition('\t')
+        if name == 'db-path':
+            return Path(value).resolve()
+    raise ValueError('Could not locate the clipboard history database')
+
+def clipboard_database_identity(path):
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return [str(path), stat.st_dev, stat.st_ino]
+
+def clipboard_snapshot(cache, folder):
+    index = cache / 'index.json'
+    with (cache / 'lock').open('a') as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX)
+        database = clipboard_database()
+        identity = clipboard_database_identity(database)
+        entries = [] if identity is None else capture('cliphist', 'list', errors='replace').split('\n')
+        try:
+            previous = json.loads(index.read_text())
+        except (FileNotFoundError, ValueError):
+            previous = {}
+        cached = {}
+        if isinstance(previous, dict) and previous.get('database') == identity and previous.get('version') == 1:
+            cached = previous.get('types', {})
+            if not isinstance(cached, dict):
+                cached = {}
+        else:
+            index.unlink(missing_ok=True)
+        items = []
+        types = {}
+        for entry in entries:
+            identifier, _, preview = entry.partition('\t')
+            if not identifier.isascii() or not identifier.isdecimal():
+                continue
+            thumbnail_file = folder / f'{identifier}.png'
+            cached_file = cache / thumbnail_file.name
+            kind = cached.get(identifier)
+            if kind != 'text' and (kind != 'image' or not cached_file.is_file()):
+                try:
+                    data = run('cliphist', 'decode', input=identifier.encode(), stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL).stdout
+                except subprocess.CalledProcessError:
+                    # The history may have dropped this entry after it was listed.
+                    continue
+                kind = clipboard_entry_type(data, thumbnail_file)
+                if kind == 'image':
+                    thumbnail_file.replace(cached_file)
+            label = ''.join(character if character.isprintable() else ' ' for character in preview)
+            thumbnail = ''
+            if kind == 'image':
+                # Keep the open menu's copy valid if another invocation prunes the cache.
+                os.link(cached_file, thumbnail_file)
+                thumbnail = thumbnail_file.as_uri()
+                label = ''
+            elif kind == 'unavailable':
+                label = 'Image preview unavailable'
+            items.append(dict(id=identifier, label=label, thumbnail=thumbnail))
+            if kind != 'unavailable':
+                types[identifier] = kind
+        if clipboard_database_identity(database) != identity:
+            # A replaced database may reuse identifiers. Discard the mixed snapshot.
+            index.unlink(missing_ok=True)
+            raise ValueError('Clipboard history changed while opening the menu')
+        for path in cache.glob('*.png'):
+            if types.get(path.stem) != 'image':
+                path.unlink()
+        current = dict(version=1, database=identity, types=types)
+        if current != previous:
+            atomic_write(index, json.dumps(current))
+    return items, identity
+
+def clipboard():
+    runtime = Path(os.environ['XDG_RUNTIME_DIR'])
+    cache = runtime / 'archsetup-clipboard-cache'
+    cache.mkdir(mode=0o700, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='archsetup-clipboard-', dir=runtime) as directory:
+        folder = Path(directory)
+        items, identity = clipboard_snapshot(cache, folder)
+        state = json.loads((ROOT / 'state.json').read_text()) if (ROOT / 'state.json').exists() else {}
+        preferences = json.loads((ROOT / 'preferences.json').read_text())
+        manifest = dict(entries=items, palette=appearance(state), font=preferences.get('font', 'DejaVu Sans'))
+        (folder / 'entries.json').write_text(json.dumps(manifest))
+        result = popup('Clipboard', ['qs', '-p', str(ROOT / 'shell/ClipboardPopup.qml')], namespace_flag=False,
+                       env=dict(os.environ, ARCHSETUP_CLIPBOARD_DIRECTORY=directory))
+        selected = folder / 'selection'
+        if result.returncode or not selected.is_file():
+            return
+        selection = selected.read_text().strip()
+    if selection == 'clear':
+        with (cache / 'lock').open('a') as guard:
+            fcntl.flock(guard, fcntl.LOCK_EX)
+            run('cliphist', 'wipe')
+            (cache / 'index.json').unlink(missing_ok=True)
+            for path in cache.glob('*.png'):
+                path.unlink()
+    elif any(item['id'] == selection for item in items):
+        if clipboard_database_identity(clipboard_database()) != identity:
+            raise ValueError('Clipboard history changed before copying the selection')
+        data = run('cliphist', 'decode', input=selection.encode(), stdout=subprocess.PIPE).stdout
+        run('wl-copy', input=data)
 
 def media_directory(kind):
     try:
@@ -480,13 +615,7 @@ def main(action):
     elif action == 'vpn-signin': run('kitty', '--config', str(themed('kitty.conf')), '--title', 'VPN sign in', '-e', str(ROOT / 'bin/desktop-vpn'), '--signin')
     elif action == 'bluetooth': run('blueman-manager')
     elif action == 'color': run('hyprpicker', '-a')
-    elif action == 'clipboard':
-        selection = menu(['[Clear history]'] + capture('cliphist', 'list').splitlines(), 'Clipboard')
-        if selection == '[Clear history]':
-            run('cliphist', 'wipe')
-        elif selection:
-            data = run('cliphist', 'decode', input=selection.encode(), stdout=subprocess.PIPE).stdout
-            run('wl-copy', input=data)
+    elif action == 'clipboard': clipboard()
     elif action == 'emoji':
         selection = menu(['😀 Smile', '❤️ Heart', '👍 Yes', '🎉 Celebrate', '✅ Done', '🔥 Fire', '🤔 Thinking', '🚀 Rocket'], 'Emoji')
         if selection: run('wl-copy', selection.split(' ')[0])

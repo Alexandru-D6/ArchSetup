@@ -538,12 +538,123 @@ else:
 
     def test_clipboard_payload_is_stdin_not_shell(self):
         payload = b'$(touch /tmp/should-not-exist); `id`'
-        with patch.object(self.actions, 'menu', return_value='42\tmalicious'), patch.object(self.actions, 'capture', return_value='42\tmalicious'), patch.object(self.actions, 'run') as run:
+        database = self.profile / 'cliphist-db'
+        database.touch()
+        def select_entry(*args, env, **kwargs):
+            (Path(env['ARCHSETUP_CLIPBOARD_DIRECTORY']) / 'selection').write_text('42')
+            return subprocess.CompletedProcess(args, 0)
+        with (
+            patch.dict(os.environ, XDG_RUNTIME_DIR=str(self.profile / '.runtime-validation')),
+            patch.object(self.actions, 'popup', side_effect=select_entry),
+            patch.object(self.actions, 'clipboard_database', return_value=database),
+            patch.object(self.actions, 'capture', return_value='42\tmalicious'),
+            patch.object(self.actions, 'run') as run,
+        ):
             run.return_value.stdout = payload
             self.actions.main('clipboard')
             self.assertEqual(run.call_args.args, ('wl-copy',))
             self.assertEqual(run.call_args.kwargs['input'], payload)
             self.assertTrue(all(not call.kwargs.get('shell') for call in run.call_args_list))
+
+    def test_clipboard_menu_displays_thumbnails_and_copies_the_selected_original(self):
+        if not shutil.which('cliphist'):
+            self.skipTest('cliphist is required')
+        from PIL import Image
+
+        older = (self.profile / 'assets/desktop-wallpaper.jpg').read_bytes()
+        newer = b'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="25"><rect width="100" height="25" fill="red"/></svg>'
+        environment = dict(XDG_CONFIG_HOME=str(self.profile / 'clipboard-config'),
+                           XDG_CACHE_HOME=str(self.profile / 'clipboard-cache'),
+                           XDG_RUNTIME_DIR=str(self.profile / '.runtime-validation'), PATH=os.environ['PATH'])
+        run = self.actions.run
+        thumbnails = []
+        copied = []
+
+        def verify_copy(*args, **kwargs):
+            if args[0] == 'cliphist':
+                return run(*args, **kwargs)
+            self.assertEqual(args, ('wl-copy',))
+            copied.append(kwargs['input'])
+            return subprocess.CompletedProcess(args, 0)
+
+        def select_image(name, command, *, env, namespace_flag):
+            self.assertEqual(name, 'Clipboard')
+            self.assertEqual(command, ['qs', '-p', str(self.profile / 'shell/ClipboardPopup.qml')])
+            self.assertFalse(namespace_flag)
+            folder = Path(env['ARCHSETUP_CLIPBOARD_DIRECTORY'])
+            manifest = json.loads((folder / 'entries.json').read_text())
+            entries = manifest['entries']
+            self.assertEqual(len(entries), 3)
+            self.assertEqual(entries[1]['label'], 'file:///tmp/example.png')
+            for entry, size in [(entries[0], (100, 25)), (entries[2], (768, 432))]:
+                self.assertEqual(entry['label'], '')
+                path = Path.from_uri(entry['thumbnail'])
+                thumbnails.append(path)
+                with Image.open(path) as thumbnail:
+                    self.assertEqual(thumbnail.size, size)
+            with Image.open(thumbnails[0]) as thumbnail:
+                self.assertEqual(thumbnail.getpixel((0, 0))[:3], (255, 0, 0))
+            (folder / 'selection').write_text(entries[2]['id'])
+            return subprocess.CompletedProcess(command, 0)
+
+        with patch.dict(os.environ, environment, clear=True), patch.object(self.actions, 'popup', side_effect=select_image):
+            for entry in (older, b'file:///tmp/example.png', newer):
+                run('cliphist', 'store', input=entry)
+            original_history = self.actions.capture('cliphist', 'list')
+            with patch.object(self.actions, 'run', side_effect=verify_copy):
+                self.actions.main('clipboard')
+            self.assertEqual(self.actions.capture('cliphist', 'list'), original_history)
+        self.assertEqual(copied, [older])
+        self.assertFalse(thumbnails[0].parent.exists())
+
+    def test_clipboard_cache_updates_only_new_entries_and_removes_old_thumbnails(self):
+        if not shutil.which('cliphist'):
+            self.skipTest('cliphist is required')
+        runtime = self.profile / '.runtime-validation'
+        cache = runtime / 'archsetup-clipboard-cache'
+        data_cache = self.profile / 'clipboard-data'
+        environment = dict(XDG_CONFIG_HOME=str(self.profile / 'clipboard-config'), XDG_CACHE_HOME=str(data_cache),
+                           XDG_RUNTIME_DIR=str(runtime), PATH=os.environ['PATH'])
+        image = b'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="25"><rect width="100" height="25" fill="red"/></svg>'
+        run = self.actions.run
+        action = subprocess.CompletedProcess([], 0)
+
+        def finish_popup(*args, env, **kwargs):
+            (Path(env['ARCHSETUP_CLIPBOARD_DIRECTORY']) / 'selection').write_text('clear')
+            return action
+
+        with patch.dict(os.environ, environment, clear=True), patch.object(self.actions, 'run', wraps=run) as commands:
+            def open_menu(expected_decodes):
+                commands.reset_mock()
+                with patch.object(self.actions, 'popup', return_value=action):
+                    self.actions.main('clipboard')
+                decodes = [call.kwargs['input'] for call in commands.call_args_list
+                           if call.args == ('cliphist', 'decode')]
+                self.assertEqual(decodes, expected_decodes)
+
+            run('cliphist', 'store', input=image)
+            run('cliphist', 'store', input=b'Clipboard text')
+            open_menu([b'2', b'1'])
+            original = (cache / '1.png').stat()
+            revision = (cache / 'index.json').stat().st_mtime_ns
+            open_menu([])
+            self.assertEqual((cache / 'index.json').stat().st_mtime_ns, revision)
+            run('cliphist', 'store', input=image.replace(b'red', b'blue'))
+            open_menu([b'3'])
+            self.assertEqual((cache / '1.png').stat().st_ino, original.st_ino)
+            run('cliphist', 'delete', input=b'1')
+            open_menu([])
+            self.assertFalse((cache / '1.png').exists())
+
+            database = data_cache / 'cliphist/db'
+            database.rename(database.with_suffix('.previous'))
+            run('cliphist', 'store', input=image)
+            open_menu([b'1'])
+            self.assertFalse((cache / '3.png').exists())
+            with patch.object(self.actions, 'popup', side_effect=finish_popup):
+                self.actions.main('clipboard')
+            self.assertEqual(list(cache.glob('*.png')), [])
+            self.assertFalse((cache / 'index.json').exists())
 
     def popup_fixture(self):
         runtime = self.profile / 'popup-runtime'
