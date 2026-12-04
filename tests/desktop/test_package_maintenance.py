@@ -44,6 +44,7 @@ sys.exit(int(os.environ['PACKAGE_QUERY_RC']))
             'archsetup_desktop_code_editor': 'codium.desktop',
             'archsetup_desktop_install_brave': True,
             'archsetup_desktop_install_vscodium': True,
+            'archsetup_desktop_install_godot': False,
             'desktop_browser_entries': {'results': [{'stat': {'exists': True}}]},
             'desktop_code_editor_entries': {'results': [{'stat': {'exists': True}}]},
         }
@@ -134,6 +135,27 @@ sys.exit(int(os.environ['PACKAGE_QUERY_RC']))
                     self.assertEqual('PACKAGE_INSTALL_REQUESTED' in result.stdout, installing)
                     if installing:
                         self.assertIn('"tailscale"', result.stdout)
+
+    def test_godot_is_optional_and_enabled_by_littlearchy(self):
+        defaults = yaml.safe_load((ROLE / 'defaults/main.yml').read_text())
+        littlearchy = yaml.safe_load((ROLE.parents[1] / 'inventory/profiles/LittleArchy.yml').read_text())
+        self.assertIs(defaults['archsetup_desktop_install_godot'], False)
+        self.assertIs(littlearchy['archsetup_desktop_install_godot'], True)
+        for enabled, installed, pending in [(False, False, True), (True, False, False),
+                                            (True, False, True), (True, True, True)]:
+            with self.subTest(enabled=enabled, installed=installed, pending=pending):
+                variables = copy.deepcopy(self.variables)
+                variables['archsetup_desktop_install_godot'] = enabled
+                if installed:
+                    variables['ansible_facts']['packages']['godot'] = [{}]
+                result, queried = self.run_gate('packages.yml', variables, pending=pending, check=True)
+                missing = enabled and not installed
+                self.assertEqual(result.returncode, 2 if missing and pending else 0, result.stdout + result.stderr)
+                self.assertEqual(queried, missing)
+                installing = missing and not pending
+                self.assertEqual('PACKAGE_INSTALL_REQUESTED' in result.stdout, installing)
+                if installing:
+                    self.assertIn('"godot"', result.stdout)
 
     def test_package_query_errors_stop_installation(self):
         variables = copy.deepcopy(self.variables)

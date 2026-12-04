@@ -7,6 +7,7 @@
   ansible.builtin.set_fact:
     desktop_required_packages: >-
       {{ (archsetup_desktop_packages
+      + (['godot'] if (archsetup_desktop_install_godot | bool) else [])
       + (archsetup_desktop_login_packages if (archsetup_desktop_manage_login | bool) else [])
       + (archsetup_desktop_network_packages if (archsetup_desktop_manage_network | bool) else [])) | unique | list }}
     desktop_build_brave: >-

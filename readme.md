@@ -77,7 +77,9 @@ and override `archsetup_desktop_input` in your profile if needed.
 
 **Already using LittleArchy?** Skip profile creation and replace
 `my-desktop.yml` with `LittleArchy.yml` in every command below. That profile is for
-user `alex` and already selects Brave, automatic monitors, and disabled animations.
+user `alex` and selects Brave, Godot, automatic monitors, and disabled animations.
+Set `archsetup_desktop_install_godot: true` to install Godot in any other desktop
+profile, or set it to `false` to skip Godot on LittleArchy.
 
 ### 3. Preview changes
 

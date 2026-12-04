@@ -12,7 +12,10 @@
     - name: Verify desktop dependencies
       ansible.builtin.assert:
         that: item in ansible_facts.packages
-      loop: "{{ archsetup_desktop_packages + (archsetup_desktop_login_packages if (archsetup_desktop_manage_login | bool) else []) }}"
+      loop: >-
+        {{ archsetup_desktop_packages
+        + (['godot'] if (archsetup_desktop_install_godot | bool) else [])
+        + (archsetup_desktop_login_packages if (archsetup_desktop_manage_login | bool) else []) }}
 
     - name: Inspect NetworkManager ownership and competing services
       ansible.builtin.script: desktop-network-migrate --check
