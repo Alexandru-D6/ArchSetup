@@ -19,10 +19,10 @@ pacman installs the resulting package. No AUR helper or passwordless sudo is nee
 Check mode previews the build. Existing Brave installations are retained.
 Other selected browsers must already be installed. Set
 `archsetup_desktop_install_brave=false` to require manual Brave installation.
-The pinned package is Brave 1.97.56 (AUR revision
-`21e2273a1bc003bf35d00aebb40ef8c22b1a53fa`). Browser updates remain a separate
-maintenance task: use your AUR update workflow; reapplying the desktop does not
-upgrade an existing browser. Arch packaging is linked from
+The pinned package is Brave 1.100.62 (AUR revision
+`85f42e8d0b36cbc242438ca7d8f193b419d38fde`). The upgrade command applies the reviewed
+revision when the installed `brave-bin` version is older and automatic Brave management
+is enabled. Arch packaging is linked from
 [Brave's Linux installation guide](https://brave.com/linux/#arch).
 The supplied personal profile uses `brave-browser.desktop`, the existing
 Quickshell provider, your input settings and DP-2/HDMI-A-1 configuration.
@@ -32,13 +32,19 @@ that host-specific provider override.
 The default code editor is VSCodium (`archsetup_desktop_code_editor=codium.desktop`).
 Super+C, the tools menu and the shortcut configuration editor use this selection.
 Missing VSCodium is installed from the reviewed AUR `vscodium-bin` revision
-`d04471d2fba90dc9fc16d52be8e6f957061b5ab3` (1.140.06880), using the same
+`cb216480bfa3052df6abece2c8637ff5c1d1c18b` (1.143.17232), using the same
 unprivileged makepkg and pacman workflow as Brave. Check mode previews installation;
-verification requires the selected editor to be installed. Existing VSCodium is
-retained, and updates use your AUR maintenance workflow. To use an existing editor,
+verification requires the selected editor to be installed. The upgrade command applies
+newer reviewed revisions to installed `vscodium-bin` packages. To use an existing editor,
 override `archsetup_desktop_code_editor` with its desktop entry. Set
 `archsetup_desktop_install_vscodium=false` to require manual VSCodium installation.
 See [VSCodium's Arch installation guide](https://vscodium.com/#install-on-arch-linux).
+
+`./setup.sh upgrade` upgrades official packages first, then compares installed
+`brave-bin` and `vscodium-bin` versions with the pinned recipes using Arch's version
+ordering. Upgrade check mode reads the recipe metadata and previews newer builds.
+Set `archsetup_desktop_install_brave` or `archsetup_desktop_install_vscodium` to
+`false` to opt out of provisioning and upgrades for that app.
 
 When VSCodium is selected, the role sets `--password-store=gnome-libsecret` in
 `~/.config/codium-flags.conf`, which the Arch `vscodium-bin` launcher reads.

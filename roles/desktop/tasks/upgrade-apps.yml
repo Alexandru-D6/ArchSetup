@@ -1,0 +1,46 @@
+---
+- name: Read installed versions of the managed AUR apps
+  ansible.builtin.command:
+    argv: [pacman, --query, "{{ desktop_aur_candidate.name }}"]
+  loop: "{{ desktop_aur_apps.values() | selectattr('enabled') | list }}"
+  loop_control:
+    loop_var: desktop_aur_candidate
+    label: "{{ desktop_aur_candidate.name }}"
+  environment:
+    LC_ALL: C
+  register: desktop_aur_installed
+  failed_when: desktop_aur_installed.rc != 0 and 'was not found' not in desktop_aur_installed.stderr
+  changed_when: false
+  check_mode: false
+
+- name: Find installed apps eligible for reviewed AUR upgrades
+  ansible.builtin.set_fact:
+    desktop_aur_upgrade_apps: "{{ desktop_aur_installed.results | selectattr('rc', 'equalto', 0) | list }}"
+
+- name: Upgrade the installed apps using a regular build account
+  vars:
+    desktop_aur_build_user: >-
+      {{ archsetup_desktop_user or lookup('ansible.builtin.env', 'SUDO_USER')
+      or lookup('ansible.builtin.pipe', 'id -un') }}
+  when: desktop_aur_upgrade_apps | length > 0
+  block:
+    - name: Resolve the AUR build account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ desktop_aur_build_user }}"
+
+    - name: Require an unprivileged AUR build account
+      ansible.builtin.assert:
+        that: ansible_facts.getent_passwd[desktop_aur_build_user][1] | int != 0
+        fail_msg: Run upgrade as a regular sudo-enabled user or specify a desktop profile with a regular user.
+
+    - name: Compare and upgrade installed desktop apps
+      ansible.builtin.include_tasks: aur-app.yml
+      loop: "{{ desktop_aur_upgrade_apps }}"
+      loop_control:
+        loop_var: desktop_aur_upgrade
+        label: "{{ desktop_aur_upgrade.desktop_aur_candidate.name }}"
+      vars:
+        desktop_aur_app: "{{ desktop_aur_upgrade.desktop_aur_candidate }}"
+        desktop_aur_build_group: "{{ ansible_facts.getent_passwd[desktop_aur_build_user][2] }}"
+        desktop_aur_installed_version: "{{ desktop_aur_upgrade.stdout.split()[1] }}"

@@ -1,0 +1,14 @@
+---
+desktop_aur_apps:
+  brave:
+    name: brave-bin
+    entry: brave-browser.desktop
+    enabled: "{{ archsetup_desktop_install_brave | bool }}"
+    revision: "{{ archsetup_desktop_brave_revision }}"
+    dependencies: [base-devel, git, alsa-lib, gtk3, libxss, nss, ttf-dejavu]
+  vscodium:
+    name: vscodium-bin
+    entry: codium.desktop
+    enabled: "{{ archsetup_desktop_install_vscodium | bool }}"
+    revision: "{{ archsetup_desktop_vscodium_revision }}"
+    dependencies: [base-devel, git, fontconfig, libxtst, gtk3, python, cairo, alsa-lib, nss, gcc-libs, libnotify, libxss, glibc, bash]

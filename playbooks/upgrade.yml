@@ -12,3 +12,8 @@
         update_cache: true
         upgrade: true
 
+    - name: Upgrade installed desktop apps with reviewed AUR packaging
+      ansible.builtin.include_role:
+        name: desktop
+        tasks_from: upgrade-apps
+

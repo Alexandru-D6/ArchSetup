@@ -56,9 +56,19 @@
     - "'tailscale' in desktop_required_packages"
 
 - name: Install the selected Brave browser when missing
-  ansible.builtin.import_tasks: brave.yml
+  ansible.builtin.include_tasks: aur-app.yml
+  vars:
+    desktop_aur_app: "{{ desktop_aur_apps.brave }}"
+    desktop_aur_build_user: "{{ archsetup_desktop_user }}"
+    desktop_aur_build_group: "{{ desktop_group }}"
+    desktop_aur_installed_version: ""
   when: desktop_build_brave | bool
 
 - name: Install the selected VSCodium editor when missing
-  ansible.builtin.import_tasks: vscodium.yml
+  ansible.builtin.include_tasks: aur-app.yml
+  vars:
+    desktop_aur_app: "{{ desktop_aur_apps.vscodium }}"
+    desktop_aur_build_user: "{{ archsetup_desktop_user }}"
+    desktop_aur_build_group: "{{ desktop_group }}"
+    desktop_aur_installed_version: ""
   when: desktop_build_vscodium | bool

@@ -241,11 +241,12 @@ Installation includes desktop dependencies.
 Log out and back in to refresh all desktop components; reboot for changes to the
 boot login flow. Reapplying an unchanged installation should report `changed=0`.
 
-System upgrades are explicit (`./setup.sh upgrade --ask-become-pass`). Brave and
-VSCodium are AUR packages: maintain them through your AUR update workflow separately;
-desktop reapplication does not upgrade existing installations. User wallpaper/theme choices
-and `overrides.lua` are retained. See the [desktop guide](docs/hyprland-desktop.md)
-for configuration details and current feature limits.
+`./setup.sh upgrade --ask-become-pass` upgrades official packages first, then upgrades
+installed Brave and VSCodium to the newer reviewed AUR revisions in this checkout.
+Pass the same profile to honor its app toggles and build account. Without a profile,
+the invoking regular user builds the apps. Add `--check` to compare versions and preview
+the upgrade. User wallpaper/theme choices and `overrides.lua` are retained. See the
+[desktop guide](docs/hyprland-desktop.md) for configuration details and feature limits.
 
 ## Optional command-line tools
 

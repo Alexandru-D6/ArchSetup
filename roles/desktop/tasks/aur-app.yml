@@ -1,0 +1,177 @@
+---
+- name: Validate the reviewed AUR build target
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.architecture in ['x86_64', 'aarch64']
+      - desktop_aur_app.revision is match('^[0-9a-f]{40}$')
+
+- name: Ensure build and runtime dependencies for a fresh installation
+  community.general.pacman:
+    name: "{{ desktop_aur_app.dependencies }}"
+    state: present
+  when: desktop_aur_installed_version | length == 0
+
+- name: Preview the missing AUR app installation
+  ansible.builtin.debug:
+    msg: Will build and install {{ desktop_aur_app.name }} from AUR revision {{ desktop_aur_app.revision }}.
+  changed_when: true
+  when: ansible_check_mode and desktop_aur_installed_version | length == 0
+
+- name: Inspect reviewed packaging and build the app when needed
+  when: not ansible_check_mode or desktop_aur_installed_version | length > 0
+  block:
+    - name: Allocate an isolated AUR workspace
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: archsetup-aur-
+      register: desktop_aur_workspace
+      check_mode: false
+      changed_when: false
+
+    - name: Assign the temporary workspace to the build account
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ desktop_aur_build_user }}"
+        group: "{{ desktop_aur_build_group }}"
+        mode: '0700'
+      loop:
+        - "{{ desktop_aur_workspace.path }}"
+        - "{{ desktop_aur_workspace.path }}/packages"
+      check_mode: false
+      changed_when: false
+
+    - name: Fetch the pinned AUR recipe as the build account
+      become_user: "{{ desktop_aur_build_user }}"
+      ansible.builtin.git:
+        repo: "https://aur.archlinux.org/{{ desktop_aur_app.name }}.git"
+        dest: "{{ desktop_aur_workspace.path }}/source"
+        version: "{{ desktop_aur_app.revision }}"
+      check_mode: false
+      changed_when: false
+
+    - name: Read version metadata without executing the recipe
+      ansible.builtin.slurp:
+        src: "{{ desktop_aur_workspace.path }}/source/.SRCINFO"
+      register: desktop_aur_source
+
+    - name: Resolve the complete Arch package version
+      vars:
+        desktop_aur_metadata_pattern: '(?m)^[ \t]*(pkgbase|pkgname|pkgver|pkgrel|epoch)[ \t]*=[ \t]*(\S+)[ \t]*$'
+        desktop_aur_metadata: >-
+          {{ dict(desktop_aur_source.content | b64decode | regex_findall(desktop_aur_metadata_pattern)) }}
+      block:
+        - name: Verify the reviewed metadata describes the selected package
+          ansible.builtin.assert:
+            that:
+              - desktop_aur_metadata.pkgbase | default('') == desktop_aur_app.name
+              - desktop_aur_metadata.pkgname | default('') == desktop_aur_app.name
+              - desktop_aur_metadata.pkgver | default('') | length > 0
+              - desktop_aur_metadata.pkgrel | default('') | length > 0
+              - desktop_aur_metadata.epoch | default('0') is match('^[0-9]+$')
+
+        - name: Record the reviewed version including any epoch
+          ansible.builtin.set_fact:
+            desktop_aur_target_version: >-
+              {{ (desktop_aur_epoch ~ ':' if desktop_aur_epoch else '')
+              ~ desktop_aur_metadata.pkgver ~ '-' ~ desktop_aur_metadata.pkgrel }}
+          vars:
+            desktop_aur_epoch: "{{ desktop_aur_metadata.epoch | default('0') | int }}"
+
+    - name: Compare installed and reviewed Arch versions
+      ansible.builtin.command:
+        argv: [vercmp, "{{ desktop_aur_installed_version }}", "{{ desktop_aur_target_version }}"]
+      register: desktop_aur_version_comparison
+      changed_when: false
+      check_mode: false
+      when: desktop_aur_installed_version | length > 0
+
+    - name: Report the installed and reviewed versions
+      ansible.builtin.debug:
+        msg: >-
+          {{ desktop_aur_app.name }} is at {{ desktop_aur_installed_version }}.
+          The reviewed version is {{ desktop_aur_target_version }}.
+      changed_when: ansible_check_mode and (desktop_aur_version_comparison.stdout | default('0') | int) < 0
+      when: desktop_aur_installed_version | length > 0
+
+    - name: Build the reviewed package for installation
+      when:
+        - not ansible_check_mode
+        - desktop_aur_installed_version | length == 0 or (desktop_aur_version_comparison.stdout | int) < 0
+      block:
+        - name: Ensure build and runtime dependencies for the upgrade
+          community.general.pacman:
+            name: "{{ desktop_aur_app.dependencies }}"
+            state: present
+          when: desktop_aur_installed_version | length > 0
+
+        - name: Build and verify upstream source checksums without root
+          become_user: "{{ desktop_aur_build_user }}"
+          ansible.builtin.command:
+            argv: [makepkg, --noconfirm, --cleanbuild]
+            chdir: "{{ desktop_aur_workspace.path }}/source"
+          environment:
+            PKGDEST: "{{ desktop_aur_workspace.path }}/packages"
+          changed_when: true
+
+        - name: Locate the completed package archive
+          ansible.builtin.find:
+            paths: "{{ desktop_aur_workspace.path }}/packages"
+            patterns: "{{ desktop_aur_app.name }}-*.pkg.tar.*"
+            excludes: '*.sig'
+          register: desktop_aur_archives
+
+        - name: Require exactly one completed package archive
+          ansible.builtin.assert:
+            that: desktop_aur_archives.matched == 1
+
+        - name: Read the built package identity
+          ansible.builtin.command:
+            argv: [pacman, --query, --file, "{{ desktop_aur_archives.files[0].path }}"]
+          register: desktop_aur_built_package
+          changed_when: false
+
+        - name: Verify the archive matches the reviewed name and version
+          ansible.builtin.assert:
+            that: desktop_aur_built_package.stdout.split() == [desktop_aur_app.name, desktop_aur_target_version]
+
+        - name: Recheck the installed version before applying an upgrade
+          ansible.builtin.command:
+            argv: [pacman, --query, "{{ desktop_aur_app.name }}"]
+          register: desktop_aur_current_package
+          changed_when: false
+          failed_when: desktop_aur_current_package.rc not in [0, 1]
+          when: desktop_aur_installed_version | length > 0
+
+        - name: Compare the built package with the current installation
+          ansible.builtin.command:
+            argv: [vercmp, "{{ desktop_aur_current_package.stdout.split()[1] }}", "{{ desktop_aur_target_version }}"]
+          register: desktop_aur_final_comparison
+          changed_when: false
+          when: desktop_aur_current_package.rc | default(1) == 0
+
+        - name: Install the reviewed package through Pacman
+          when:
+            - desktop_aur_installed_version | length == 0 or (desktop_aur_final_comparison.stdout | default('0') | int) < 0
+          block:
+            - name: Apply the completed package archive
+              community.general.pacman:
+                name: "{{ desktop_aur_archives.files[0].path }}"
+                state: present
+
+            - name: Confirm the installed desktop entry
+              ansible.builtin.stat:
+                path: "/usr/share/applications/{{ desktop_aur_app.entry }}"
+              register: desktop_aur_entry
+
+            - name: Require successful desktop entry registration
+              ansible.builtin.assert:
+                that: desktop_aur_entry.stat.exists
+  always:
+    - name: Remove scratch files for the reviewed AUR recipe
+      ansible.builtin.file:
+        path: "{{ desktop_aur_workspace.path }}"
+        state: absent
+      check_mode: false
+      changed_when: false
+      when: desktop_aur_workspace.path is defined
