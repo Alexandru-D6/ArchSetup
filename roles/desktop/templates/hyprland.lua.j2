@@ -93,6 +93,12 @@ hl.window_rule({
     fullscreen_state = "0 0",
     suppress_event = "maximize fullscreen",
 })
+hl.layer_rule({
+    name = "archsetup-search-glass",
+    match = { namespace = "^archsetup-search$" },
+    blur = true,
+    ignore_alpha = 0.1,
+})
 hl.env("XCURSOR_SIZE", "24")
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.on("hyprland.start", function() hl.exec_cmd(root .. "/bin/session-services") end)

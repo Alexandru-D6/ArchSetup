@@ -362,7 +362,7 @@ Fallback lock timing follows the [Hyprlock animation configuration](https://wiki
 `~/.config/archsetup` contains the managed profile. The existing `~/.config/hypr`
 is not changed. Account paths are discovered through the passwd database.
 The personal profile preserves flat pointer acceleration, sensitivity zero,
-keyboard layout switching on Super+Space, and the current Lua touchpad scroll
+keyboard layout switching on Alt+Shift, and the current Lua touchpad scroll
 factor 0.7. Adjust `archsetup_desktop_input` if the old 0.5 value was intended.
 
 Three-finger horizontal touchpad swipes slide between numbered workspaces,
@@ -376,9 +376,9 @@ Volume feedback appears during Do Not Disturb and does not add notification hist
 battery warnings retain priority. These use Hyprland's
 [native gestures](https://wiki.hypr.land/0.56.0/Configuring/Advanced-and-Cool/Gestures/).
 
-Super+D opens applications, Super+Tab shows windows/workspaces, Super+Comma opens
-the control center, Super+N opens the same panel, Super+L locks, and Super+/
-shows all shortcuts. The [complete shortcut reference](desktop-shortcuts.md) lists
+Super+Space opens desktop search, where **Actions** shows the managed shortcuts.
+Super+Tab shows windows/workspaces, Super+Comma and Super+N open the control
+center, and Super+L locks. The [complete shortcut reference](desktop-shortcuts.md) lists
 application aliases, relative/keypad workspace controls, window actions, zoom,
 local OCR, recording, shell toggles and VM passthrough. Existing Super+D,
 Super+Equal and Super+Shift+S bindings are retained; their upstream conflicts
@@ -469,7 +469,7 @@ General includes a searchable system timezone selector with current-time and UTC
 offset preview, ordered keyboard layouts with variants and a typing test, separate
 desktop/lock clock positions, and the lock-screen power policy. Timezone Apply uses
 the normal system authorization prompt. Keyboard changes apply immediately and
-retain the active layout if it is still available; Super+Space switches layouts.
+retain the active layout if it is still available. Alt+Shift switches layouts.
 Up to four installed layout/variant pairs are supported. Personal or device-specific
 input overrides are reported if they prevent the selected layouts from taking effect.
 

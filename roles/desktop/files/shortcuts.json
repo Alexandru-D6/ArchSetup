@@ -20,7 +20,7 @@
   {
     "key": "SUPER + D",
     "action": "launcher",
-    "description": "Launcher",
+    "description": "Desktop search",
     "category": "Applications",
     "dont_inhibit": true
   },
@@ -32,10 +32,10 @@
     "dont_inhibit": true
   },
   {
-    "key": "SUPER + Slash",
-    "action": "help",
-    "description": "Shortcut help",
-    "category": "Utilities",
+    "key": "SUPER + Space",
+    "action": "launcher",
+    "description": "Desktop search",
+    "category": "Applications",
     "dont_inhibit": true
   },
   {
@@ -554,13 +554,6 @@
     "description": "Light / dark theme",
     "category": "Shell",
     "action": "theme"
-  },
-  {
-    "key": "SUPER + SHIFT + ALT + Slash",
-    "description": "Shortcut help",
-    "category": "Shell",
-    "action": "help",
-    "dont_inhibit": true
   },
   {
     "key": "CTRL + SUPER + ALT + Slash",

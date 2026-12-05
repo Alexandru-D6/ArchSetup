@@ -71,7 +71,7 @@ restores the previous services if reconnection fails. See the
 [network migration details](docs/hyprland-desktop.md) for supported profiles and
 recovery. Set `archsetup_desktop_manage_network: false` to leave networking untouched.
 
-The supplied input defaults use US keyboard variants, Super+Space layout switching,
+The supplied input defaults use US keyboard variants, Alt+Shift layout switching,
 and flat mouse acceleration. Review [desktop defaults](roles/desktop/defaults/main.yml)
 and override `archsetup_desktop_input` in your profile if needed.
 
@@ -166,7 +166,7 @@ preserves existing keyring contents.
 
 | Shortcut | Action |
 | --- | --- |
-| Super+D | Application launcher |
+| Super+Space or Super+D | Desktop search and Actions |
 | Super+W | Brave |
 | Super+C | VSCodium |
 | Super+Tab | Window overview; arrows select, Enter focuses |
@@ -175,7 +175,6 @@ preserves existing keyring contents.
 | Super+N | Notification history |
 | Super+L | Lock the screen |
 | Super+Shift+S | Select a region, then save and copy it |
-| Super+/ | Searchable shortcut window |
 | Super + right mouse drag | Resize a tiled or floating window |
 | Super+Alt+Left / Right | Shrink / grow window width |
 | Super+Alt+Up / Down | Shrink / grow window height |
@@ -183,16 +182,16 @@ preserves existing keyring contents.
 You can also resize windows by left-dragging their borders or gaps between tiles.
 Hold a resize arrow shortcut to keep adjusting the size.
 
-See the [complete shortcut reference](docs/desktop-shortcuts.md) for all 228 bindings,
+See the [complete shortcut reference](docs/desktop-shortcuts.md) for all managed bindings,
 including app launchers, local OCR/recording, window/workspace controls, shell
 toggles, zoom and VM shortcut passthrough. Super+Alt+F1 restores desktop shortcuts
 when passthrough is enabled.
 
-The shortcut window groups bindings by category and shows each combination as
-keycap labels. Type in its search field to hide nonmatching shortcuts and empty
-categories. Clear restores the list; Escape or Super+/ closes the window.
-See the [window preview](docs/images/desktop-shortcuts.png) and
-[search preview](docs/images/desktop-shortcuts-search.png).
+Desktop search finds installed apps, open windows, files and folders by name,
+and desktop actions. Type an arithmetic expression to get a result you can
+copy with Enter. Open **Actions** with Ctrl+3 to see the managed keyboard
+shortcuts and search by description, category, or key combination. Escape or
+Super+Space closes the panel.
 
 The Power button and session shortcuts open a centered icon grid. The shutdown
 shortcut opens it with **Shut down** selected; choose a tile or press Enter to act.

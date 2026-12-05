@@ -120,7 +120,7 @@ ColumnLayout {
         onClicked: editor.add()
     }
     Text {
-        text: "Active: " + (editor.activeLayout || "Available after applying in a desktop session") + " · Super+Space switches layouts"
+        text: "Active: " + (editor.activeLayout || "Available after applying in a desktop session") + " · Alt+Shift switches layouts"
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         color: editor.theme.textColor

@@ -20,7 +20,7 @@ archsetup_desktop_monitors:
 archsetup_desktop_input:
   kb_layout: us,us
   kb_variant: euro,altgr-intl
-  kb_options: grp:win_space_toggle
+  kb_options: grp:alt_shift_toggle
   numlock_by_default: true
   repeat_delay: 250
   repeat_rate: 35
@@ -64,6 +64,7 @@ archsetup_desktop_packages:
   - btop
   - thunar
   - fuzzel
+  - fd
   - pipewire
   - pipewire-pulse
   - wireplumber

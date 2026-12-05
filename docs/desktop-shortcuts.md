@@ -1,19 +1,17 @@
 # Desktop shortcuts
 
-The managed JSON map is the source of both Hyprland bindings and Super+/ help.
+The managed JSON map supplies both Hyprland bindings and the Actions list in desktop search.
 This list covers the supported non-AI shortcuts from the reference desktop, with
 physical-key/keypad aliases. Existing ArchSetup shortcuts remain compatible.
 
-Super+D stays the launcher; maximize uses Super+Alt+D. Super+Equal stays the
+Super+Space and Super+D open desktop search. Maximize uses Super+Alt+D. Super+Equal opens the
 calculator; zoom-in uses Ctrl+Super+Equal. Super+Shift+S saves and copies a selected
 region. Ctrl+Super+Shift+S and Print copy a selected region.
-Super+Alt+S moves a window to scratch. Super+Space remains reserved for
-keyboard-layout switching.
+Super+Alt+S moves a window to scratch. Alt+Shift switches keyboard layouts.
 
-Super alone toggles the launcher on release: press it again to close the launcher.
-Super+D uses the same toggle. Repeating clipboard, emoji, calculator, wallpaper
-picker keys dismisses that menu; choosing a different launcher menu replaces the
-current one. Overview, settings, utilities, media, shortcut help and the on-screen
+Super alone toggles desktop search on release. Repeating clipboard, emoji,
+calculator, or wallpaper picker keys dismisses that menu. Overview, settings,
+utilities, media, and the on-screen
 keyboard also toggle with their opening shortcuts.
 
 Super+Q and Alt+F4 close the open desktop menu on the focused screen before
@@ -21,14 +19,18 @@ closing an application. Configuration uses its normal Apply/Discard/Stay prompt
 when there are unsaved changes; applying settings consumes the shortcut without
 closing the application behind it.
 
-Super+/ opens a centered shortcut window with category headings and keycap labels.
-Its search field receives keyboard focus immediately. Search matches keys, action
-descriptions and categories without regard to case; multiple words must all match.
-Only matching shortcut rows and their categories remain in the window. Clear or
-Ctrl+A followed by Backspace restores the list; Ctrl+F returns focus to search.
-Escape, Close, a click outside the window or Super+/ dismisses it. Reopening shows
-the complete list. The window reads the same managed map as the compositor and
-refreshes when that file changes.
+Desktop search opens with the search field focused. **All** searches applications,
+open windows, desktop actions, and file and folder names under your home directory.
+Use Tab to cycle scopes, or press Ctrl+0 for **All**, Ctrl+1 for **Apps**, Ctrl+2
+for **Files**, and Ctrl+3 for **Actions**. Use ↑ and ↓ to select, Enter to open
+or run, and Escape or an outside click to dismiss. In **All**, typing an expression
+such as `5 * (3 + 1)` shows a result you can copy with Enter.
+
+**Actions** lists every managed shortcut and its key combination. Search by
+action, category, or combination, such as `Super + Shift + S`. Enter runs
+supported desktop actions. Window-management and other compositor bindings
+display their keys for use with the relevant window. The list refreshes when
+the managed shortcut map changes.
 
 Utilities replace the upstream AI
 sidebar. Ctrl+Super+P cycles top/bottom placement of the existing bar; it does not
@@ -71,7 +73,7 @@ Quickshell configuration, not upstream code.
 | Super + Return | Terminal |
 | Super + W | Browser |
 | Super + E | Files |
-| Super + D | Launcher |
+| Super + Space / Super + D | Desktop search |
 | Super + equal | Calculator |
 | Super + T | Terminal |
 | Ctrl + Alt + T | Terminal |
@@ -101,7 +103,6 @@ Quickshell configuration, not upstream code.
 | Ctrl + Super + T | Choose wallpaper |
 | Ctrl + Super + Alt + T | Random personal wallpaper |
 | Ctrl + Super + Shift + D | Light / dark theme |
-| Super + Shift + Alt + Slash | Shortcut help |
 | Ctrl + Super + Alt + Slash | Edit personal bindings |
 
 ## Utilities
@@ -109,7 +110,6 @@ Quickshell configuration, not upstream code.
 | Shortcut | Action |
 | --- | --- |
 | Super + Tab | Window overview |
-| Super + Slash | Shortcut help |
 | Super + V | Clipboard |
 | Super + Period | Emoji |
 | Super + N | Notifications |

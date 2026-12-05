@@ -26,7 +26,7 @@ ShellRoot {
             else if (root.timeCenterOpen) timeCenter.forceActiveFocus();
             else if (root.page === "overview") windows.forceActiveFocus();
             else if (root.page === "session") sessionMenu.forceActiveFocus();
-            else if (root.page === "help") shortcutHelp.focusSearch();
+            else if (root.page === "search") searchPalette.focusSearch();
             else if (root.page !== "") panelContent.forceActiveFocus();
             else if (root.configurationOpen) root.focusConfiguration();
         }
@@ -80,6 +80,16 @@ ShellRoot {
     function action(name) { Quickshell.execDetached([profile + "/bin/desktop-action", name]); }
     function refreshClock() { if (palette.primaryContainer && !clockProcess.running) clockProcess.running = true; }
     function toggle(name) {
+        if (name === "launcher" || name === "help") {
+            const scope = name === "help" ? "Actions" : "All";
+            if (page === "search" && (name === "launcher" || searchPalette.scope === scope)) {
+                page = "";
+            } else {
+                searchPalette.open(scope);
+                page = "search";
+            }
+            return;
+        }
         if (name === "settings" || name === "notifications") {
             toggleControlCenter(Hyprland.focusedMonitor?.name || Quickshell.screens[0]?.name || "");
             return;
@@ -275,6 +285,7 @@ ShellRoot {
         function closeActive(): bool { return root.closeActiveSurface(); }
         function status(): string {
             return JSON.stringify({page: root.page, windows: ToplevelManager.toplevels.values.length,
+                searchScope: searchPalette.scope, searchFocus: searchPalette.activeFocus,
                 configurationOpen: root.configurationOpen, configurationScreen: root.configurationScreenName,
                 configurationDirty: settingsStore.dirty, configurationBusy: settingsStore.busy,
                 configurationCanApply: settingsStore.canApply, configurationConflict: settingsStore.conflict,
@@ -695,13 +706,22 @@ ShellRoot {
             required property var modelData
             screen: modelData
             visible: (timePanel.visible && screen !== timePanel.screen) || (controlPanel.visible && screen !== controlPanel.screen)
+                || (searchPanel.visible && screen !== searchPanel.screen)
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "archsetup-time-dismiss"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             color: "transparent"
-            MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: { timeCenter.closed(); root.controlCenterOpen = false; } }
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+                onPressed: {
+                    if (searchPanel.visible) root.page = "";
+                    timeCenter.closed();
+                    root.controlCenterOpen = false;
+                }
+            }
         }
     }
 
@@ -741,8 +761,64 @@ ShellRoot {
     Timer { id: releaseConfigurationFocus; interval: 50; onTriggered: configurationFocus.active = false }
 
     PanelWindow {
+        id: searchPanel
+        visible: root.page === "search"
+        screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) || Quickshell.screens[0]
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: "archsetup-search"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        color: "transparent"
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: root.page = "" }
+        Item {
+            id: searchCard
+            anchors.fill: parent
+            SearchSource {
+                id: searchSource
+                profile: root.profile
+                windows: Hyprland.toplevels.values
+                query: searchPalette.query.trim()
+                searchFiles: searchPanel.visible && home !== "" && (searchPalette.scope === "All" || searchPalette.scope === "Files")
+                calculate: searchPanel.visible && searchPalette.scope === "All"
+            }
+            SearchPalette {
+                id: searchPalette
+                visible: searchPanel.visible
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.max(0, Math.min(660, searchCard.width - 24))
+                height: implicitHeight
+                y: Math.max(12, Math.min(searchCard.height * 0.22, searchCard.height - height - 12))
+                home: searchSource.home
+                appItems: searchSource.appItems
+                windowItems: searchSource.windowItems
+                filePaths: searchSource.paths
+                calculation: searchSource.value
+                fileError: searchSource.fileError
+                searchingFiles: searchSource.searching
+                iconSource: name => Quickshell.iconPath(name, true)
+                bindings: shortcutSource.bindings
+                loadError: shortcutSource.loadError
+                keyboardOptions: root.preferences.keyboardOptions || ""
+                uiFont: root.uiFont
+                surface: root.surface
+                raised: root.raised
+                ink: root.ink
+                accent: root.accent
+                light: root.light
+                onDismissed: root.page = ""
+                onActionRequested: name => Qt.callLater(() => root.action(name))
+                // gtk-launch handles terminal entries and D-Bus activation.
+                onAppRequested: id => Quickshell.execDetached(["gtk-launch", "--", id])
+                onFileRequested: path => Quickshell.execDetached(["xdg-open", path])
+                onCopyRequested: value => Quickshell.execDetached(["wl-copy", "--", value])
+            }
+        }
+    }
+
+    PanelWindow {
         id: overlay
-        visible: root.page !== ""
+        visible: root.page !== "" && root.page !== "search"
         screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) || Quickshell.screens[0]
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
@@ -750,19 +826,6 @@ ShellRoot {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
         color: root.page === "session" ? Qt.rgba(root.surface.r, root.surface.g, root.surface.b, 0.97) : "#99000000"
         MouseArea { anchors.fill: parent; onClicked: root.page = "" }
-        ShortcutHelp {
-            id: shortcutHelp
-            anchors.fill: parent
-            visible: root.page === "help"
-            bindings: shortcutSource.bindings
-            loadError: shortcutSource.loadError
-            uiFont: root.uiFont
-            surface: root.surface
-            raised: root.raised
-            textColor: root.ink
-            accent: root.accent
-            onCancelled: root.page = ""
-        }
         SessionMenu {
             id: sessionMenu
             anchors.fill: parent
@@ -786,7 +849,7 @@ ShellRoot {
             }
         }
         Rectangle {
-            visible: root.page !== "session" && root.page !== "help"
+            visible: root.page !== "session"
             width: Math.min(parent.width - 48, root.page === "overview" ? 1000 : 540)
             height: Math.min(parent.height - 80, root.page === "overview" ? 700 : 560)
             anchors.centerIn: parent; radius: 24; color: root.surface

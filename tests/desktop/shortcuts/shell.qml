@@ -18,9 +18,27 @@ ShellRoot {
     Component.onCompleted: Quickshell.watchFiles = false
     ShortcutSource { id: source; path: Quickshell.shellDir + "/../shortcuts.json" }
     FileView { id: writer; path: source.path }
+    SearchSource {
+        id: providers
+        profile: Quickshell.shellDir + "/.."
+        home: Quickshell.shellDir + "/test-home"
+        query: search.query
+        searchFiles: search.scope === "Files"
+        calculate: search.scope === "All"
+    }
     Item {
         width: 1280; height: 800
-        ShortcutHelp { id: help; anchors.fill: parent; bindings: source.bindings; loadError: source.loadError }
+        SearchPalette {
+            id: search
+            width: 660
+            height: implicitHeight
+            home: providers.home
+            filePaths: providers.paths
+            calculation: providers.value
+            bindings: source.bindings
+            loadError: source.loadError
+            scope: "Actions"
+        }
     }
     Timer {
         interval: 50
@@ -29,28 +47,40 @@ ShellRoot {
         onTriggered: {
             if (root.failed) return;
             if (root.stage === 0 && source.bindings.length > 200) {
-                help.query = "Super + Shift + S";
-                if (!root.check(help.matchCount === 2, "production key search")) return;
+                search.query = "Super + Shift + S";
+                if (!root.check(search.results.length === 2, "production key search")) return;
                 root.stage = 1;
                 writer.setText(JSON.stringify([
                     {key: "SUPER + SHIFT + S", description: "Updated screen snip", category: "Capture"},
                     {key: "SUPER + W", description: "Browser", category: "Applications"}
                 ]));
             } else if (root.stage === 1 && source.bindings.length === 2) {
-                if (!root.check(help.matchCount === 1 && help.categories[0].name === "Capture", "map reload reapplies search")) return;
+                if (!root.check(search.results.length === 1 && search.results[0].detail === "Capture", "map reload reapplies search")) return;
                 root.stage = 2;
                 writer.setText("[null]");
             } else if (root.stage === 2 && source.loadError.length > 0) {
-                if (!root.check(source.bindings.length === 0 && help.matchCount === 0, "invalid map clears stale results")) return;
+                if (!root.check(source.bindings.length === 0 && search.results.length === 0, "invalid map clears stale results")) return;
                 root.stage = 3;
                 writer.setText("not JSON");
                 source.loadError = "";
             } else if (root.stage === 3 && source.loadError.length > 0) {
-                if (!root.check(help.matchCount === 0, "malformed JSON is handled")) return;
+                if (!root.check(search.results.length === 0, "malformed JSON is handled")) return;
                 root.stage = 4;
                 writer.setText(JSON.stringify([{key: "SUPER + SHIFT + S", description: "Recovered screen snip", category: "Capture"}]));
             } else if (root.stage === 4 && source.bindings.length === 1 && !source.loadError) {
-                if (!root.check(help.matchCount === 1 && help.matches[0].description === "Recovered screen snip", "valid file recovers")) return;
+                if (!root.check(search.results.length === 1 && search.results[0].title === "Recovered screen snip", "valid file recovers")) return;
+                root.stage = 5;
+                search.scope = "Files";
+                search.query = "travel 2026";
+            } else if (root.stage === 5 && search.results.length > 0) {
+                if (!root.check(search.results.length === 2 && search.results.some(item => item.target.endsWith("travel notes\n2026.txt")),
+                                "file search preserves names and finds files and folders by multiple terms")) return;
+                root.stage = 6;
+                search.scope = "All";
+                search.query = "5 * (3 + 1)";
+            } else if (root.stage === 6 && search.results.length > 0) {
+                if (!root.check(search.results[0].kind === "calculation" && search.results[0].title === "20",
+                                "calculation reuses the bounded calculator")) return;
                 console.log("ARCHSETUP_SHORTCUT_FIXTURES_PASSED");
                 Qt.quit();
             }

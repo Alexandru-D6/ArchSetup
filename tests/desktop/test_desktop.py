@@ -359,15 +359,20 @@ else:
         self.assertEqual(applied.returncode, 2, applied.stdout + applied.stderr)
         self.assertFalse(fixture[2].exists())
 
-    def test_all_shortcuts_unique_and_layout_switch_reserved(self):
+    def test_shortcuts_unique_and_search_owns_super_space(self):
         bindings = json.loads((self.profile / 'shortcuts.json').read_text())
         def canonical(key):
             parts = [part.strip().lower() for part in key.split('+')]
             return tuple(sorted(parts[:-1])) + (parts[-1],)
         keys = [(canonical(item['key']), item.get('release', False)) for item in bindings]
         self.assertEqual(len(keys), len(set(keys)))
-        self.assertNotIn((canonical('SUPER + Space'), False), keys)
+        search = next(item for item in bindings if canonical(item['key']) == canonical('SUPER + Space'))
+        self.assertEqual(search['action'], 'launcher')
+        self.assertNotIn((canonical('SUPER + Slash'), False), keys)
         self.assertNotIn((canonical('SUPER + Space'), True), keys)
+        self.assertIn('kb_options = "grp:alt_shift_toggle"', (self.profile / 'hyprland.lua').read_text())
+        self.assertEqual(json.loads((self.profile / 'preferences.json').read_text())['keyboardOptions'],
+                         'grp:alt_shift_toggle')
         self.assertTrue(all(sum(field in item for field in ['action', 'dispatcher', 'callback']) == 1 for item in bindings))
         self.assertTrue(all(not item.get('locked') for item in bindings if 'action' in item))
 
@@ -757,11 +762,12 @@ else:
             run.assert_called_once_with('qs', '-p', str(self.profile / 'shell'),
                                         'ipc', 'call', 'desktop', 'shutdown')
 
-    def test_shortcut_help_uses_shell_overlay(self):
+    def test_desktop_search_and_shortcut_help_use_shell(self):
         with patch.object(self.actions, 'run') as run, patch.object(self.actions, 'menu') as menu:
-            self.actions.main('help')
-            run.assert_called_once_with('qs', '-p', str(self.profile / 'shell'),
-                                        'ipc', 'call', 'desktop', 'toggle', 'help')
+            for action in ['launcher', 'help']:
+                self.actions.main(action)
+                run.assert_called_with('qs', '-p', str(self.profile / 'shell'),
+                                       'ipc', 'call', 'desktop', 'toggle', action)
             menu.assert_not_called()
 
     def test_selected_session_actions_execute_without_reopening_menu(self):
@@ -1004,13 +1010,16 @@ else:
         for error in ['Failed to load configuration', 'TypeError', 'ReferenceError']:
             self.assertNotIn(error, output)
 
-    def test_shortcut_help_loads_and_watches_map_in_quickshell(self):
+    def test_desktop_search_providers_in_quickshell(self):
         executable = shutil.which('qs')
-        if executable is None: self.skipTest('Quickshell is required')
+        if executable is None or shutil.which('fd') is None: self.skipTest('Quickshell and fd are required')
         fixture = self.profile / 'shortcut-validation'
         shutil.copytree(Path(__file__).parent / 'shortcuts', fixture)
-        for component in ['ShortcutHelp.qml', 'ShortcutSource.qml', 'CenteredWindowFrame.qml', 'SettingsButton.qml']:
+        for component in ['SearchPalette.qml', 'SearchSource.qml', 'ShortcutSource.qml']:
             shutil.copy2(self.profile / 'shell' / component, fixture / component)
+        (fixture / 'test-home').mkdir()
+        (fixture / 'test-home' / 'travel notes\n2026.txt').touch()
+        (fixture / 'test-home' / 'travel notes 2026').mkdir()
         environment = dict(os.environ, QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software',
                            XDG_RUNTIME_DIR=str(self.profile / '.runtime-validation'),
                            XDG_CACHE_HOME=str(self.profile / 'cache'), XDG_STATE_HOME=str(self.profile / 'qs-state'))

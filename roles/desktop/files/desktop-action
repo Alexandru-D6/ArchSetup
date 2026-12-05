@@ -508,7 +508,11 @@ def main(action):
         path = ROOT / 'overrides.lua'
         if not path.exists(): path.write_text('-- Personal Hyprland overrides and additional bindings.\n')
         run('gtk-launch', json.loads((ROOT / 'preferences.json').read_text())['codeEditor'], str(path))
-    elif action == 'launcher': popup('launcher', ['fuzzel', '--config', str(themed('fuzzel.ini'))])
+    elif action.startswith('search-calculate:'):
+        try:
+            print(calculate(action.partition(':')[2]))
+        except (ValueError, SyntaxError, ZeroDivisionError, OverflowError):
+            pass
     elif action == 'lock':
         signature = os.environ.get('HYPRLAND_INSTANCE_SIGNATURE', '')
         if not signature: raise ValueError('Lock must run inside a Hyprland session')
@@ -597,7 +601,7 @@ def main(action):
                         recording_cleanup.join(timeout=3)
     elif action == 'retire-notifications': retire_notifications()
     elif action.startswith('volume:'): change_volume(int(action.partition(':')[2]))
-    elif action in ('overview', 'settings', 'notifications', 'configuration', 'session', 'tools', 'media', 'help'):
+    elif action in ('overview', 'settings', 'notifications', 'configuration', 'session', 'tools', 'media', 'launcher', 'help'):
         run('qs', '-p', str(ROOT / 'shell'), 'ipc', 'call', 'desktop', 'toggle', action)
     elif action in ('keyboard', 'widgets', 'bar', 'bar-position', 'detach-tools'):
         shell_toggle(action)
