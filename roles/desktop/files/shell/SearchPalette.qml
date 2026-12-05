@@ -181,15 +181,12 @@ FocusScope {
 
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
 
-    Rectangle {
+    PaletteBackground {
         anchors.fill: parent
-        radius: 22
-        border.width: 1
-        border.color: Qt.alpha(panel.light ? panel.ink : panel.accent, 0.28)
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.alpha(Qt.tint(panel.surface, Qt.alpha(panel.accent, 0.08)), 0.76) }
-            GradientStop { position: 1; color: Qt.alpha(panel.surface, 0.64) }
-        }
+        surface: panel.surface
+        ink: panel.ink
+        accent: panel.accent
+        light: panel.light
     }
 
     ColumnLayout {

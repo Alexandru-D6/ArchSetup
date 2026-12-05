@@ -764,9 +764,9 @@ else:
             run.assert_called_once_with('qs', '-p', str(self.profile / 'shell'),
                                         'ipc', 'call', 'desktop', 'shutdown')
 
-    def test_desktop_search_and_shortcut_help_use_shell(self):
+    def test_desktop_search_shortcut_help_and_emoji_use_shell(self):
         with patch.object(self.actions, 'run') as run, patch.object(self.actions, 'menu') as menu:
-            for action in ['launcher', 'help']:
+            for action in ['launcher', 'help', 'emoji']:
                 self.actions.main(action)
                 run.assert_called_with('qs', '-p', str(self.profile / 'shell'),
                                        'ipc', 'call', 'desktop', 'toggle', action)
@@ -1017,7 +1017,7 @@ else:
         if executable is None or shutil.which('fd') is None: self.skipTest('Quickshell and fd are required')
         fixture = self.profile / 'shortcut-validation'
         shutil.copytree(Path(__file__).parent / 'shortcuts', fixture)
-        for component in ['SearchPalette.qml', 'SearchSource.qml', 'ShortcutSource.qml']:
+        for component in ['PaletteBackground.qml', 'SearchPalette.qml', 'SearchSource.qml', 'ShortcutSource.qml']:
             shutil.copy2(self.profile / 'shell' / component, fixture / component)
         (fixture / 'test-home').mkdir()
         (fixture / 'test-home' / 'travel notes\n2026.txt').touch()
@@ -1844,6 +1844,9 @@ else:
         import re
         banned = re.compile(r'\b(ollama|gemini|openai|mistral|anthropic)\b|api[_-]?key|services/ai/', re.I)
         for path in self.profile.rglob('*'):
+            if path == self.profile / 'shell/emoji-test.txt':
+                # The Unicode data includes the Gemini zodiac symbol.
+                continue
             if path.is_file() and path.suffix.lower() not in ('.png', '.jpg', '.jpeg', '.webp', '.ttf'):
                 self.assertIsNone(banned.search(path.read_text()), str(path))
 

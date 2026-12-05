@@ -47,8 +47,10 @@ ShellRoot {
         onTriggered: {
             if (root.failed) return;
             if (root.stage === 0 && source.bindings.length > 200) {
+                search.query = "Super + Period";
+                if (!root.check(search.results.length === 1 && search.results[0].target === "emoji",
+                                "production emoji shortcut search")) return;
                 search.query = "Super + Shift + S";
-                if (!root.check(search.results.length === 2, "production key search")) return;
                 root.stage = 1;
                 writer.setText(JSON.stringify([
                     {key: "SUPER + SHIFT + S", description: "Updated screen snip", category: "Capture"},

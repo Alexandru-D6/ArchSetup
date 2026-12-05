@@ -27,6 +27,7 @@ ShellRoot {
             else if (root.page === "overview") windows.forceActiveFocus();
             else if (root.page === "session") sessionMenu.forceActiveFocus();
             else if (root.page === "search") searchPalette.focusSearch();
+            else if (root.page === "emoji") emojiPicker.focusSearch();
             else if (root.page !== "") panelContent.forceActiveFocus();
             else if (root.configurationOpen) root.focusConfiguration();
         }
@@ -79,6 +80,16 @@ ShellRoot {
     function action(name) { Quickshell.execDetached([profile + "/bin/desktop-action", name]); }
     function refreshClock() { if (palette.primaryContainer && !clockProcess.running) clockProcess.running = true; }
     function toggle(name) {
+        if (name === "emoji") {
+            if (page === name) {
+                page = "";
+            } else {
+                emojiPicker.reset();
+                emojiCatalog.path = Quickshell.shellDir + "/emoji-test.txt";
+                page = name;
+            }
+            return;
+        }
         if (name === "launcher" || name === "help") {
             const scope = name === "help" ? "Actions" : "All";
             if (page === "search" && (name === "launcher" || searchPalette.scope === scope)) {
@@ -695,7 +706,7 @@ ShellRoot {
             required property var modelData
             screen: modelData
             visible: (timePanel.visible && screen !== timePanel.screen) || (controlPanel.visible && screen !== controlPanel.screen)
-                || (searchPanel.visible && screen !== searchPanel.screen)
+                || (palettePanel.visible && screen !== palettePanel.screen)
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "archsetup-time-dismiss"
@@ -706,7 +717,7 @@ ShellRoot {
                 anchors.fill: parent
                 acceptedButtons: Qt.AllButtons
                 onPressed: {
-                    if (searchPanel.visible) root.page = "";
+                    if (palettePanel.visible) root.page = "";
                     timeCenter.closed();
                     root.controlCenterOpen = false;
                 }
@@ -750,8 +761,8 @@ ShellRoot {
     Timer { id: releaseConfigurationFocus; interval: 50; onTriggered: configurationFocus.active = false }
 
     PanelWindow {
-        id: searchPanel
-        visible: root.page === "search"
+        id: palettePanel
+        visible: root.page === "search" || root.page === "emoji"
         screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) || Quickshell.screens[0]
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
@@ -761,23 +772,23 @@ ShellRoot {
         color: "transparent"
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: root.page = "" }
         Item {
-            id: searchCard
+            id: paletteSurface
             anchors.fill: parent
             SearchSource {
                 id: searchSource
                 profile: root.profile
                 windows: Hyprland.toplevels.values
                 query: searchPalette.query.trim()
-                searchFiles: searchPanel.visible && home !== "" && (searchPalette.scope === "All" || searchPalette.scope === "Files")
-                calculate: searchPanel.visible && searchPalette.scope === "All"
+                searchFiles: searchPalette.visible && home !== "" && (searchPalette.scope === "All" || searchPalette.scope === "Files")
+                calculate: searchPalette.visible && searchPalette.scope === "All"
             }
             SearchPalette {
                 id: searchPalette
-                visible: searchPanel.visible
+                visible: root.page === "search"
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.max(0, Math.min(660, searchCard.width - 24))
+                width: Math.max(0, Math.min(660, paletteSurface.width - 24))
                 height: implicitHeight
-                y: Math.max(12, Math.min(searchCard.height * 0.22, searchCard.height - height - 12))
+                y: Math.max(12, Math.min(paletteSurface.height * 0.22, paletteSurface.height - height - 12))
                 home: searchSource.home
                 appItems: searchSource.appItems
                 windowItems: searchSource.windowItems
@@ -802,12 +813,33 @@ ShellRoot {
                 onFileRequested: path => Quickshell.execDetached(["xdg-open", path])
                 onCopyRequested: value => Quickshell.execDetached(["wl-copy", "--", value])
             }
+            FileView {
+                id: emojiCatalog
+                onLoaded: emojiPicker.loadCatalog(text())
+                onLoadFailed: emojiPicker.loadError = "Emoji catalog is unavailable"
+            }
+            EmojiPicker {
+                id: emojiPicker
+                visible: root.page === "emoji"
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.max(0, Math.min(implicitWidth, paletteSurface.width - 24))
+                height: Math.max(0, Math.min(implicitHeight, paletteSurface.height - 24))
+                y: Math.max(12, Math.min(paletteSurface.height * 0.22, paletteSurface.height - height - 12))
+                uiFont: root.uiFont
+                surface: root.surface
+                raised: root.raised
+                ink: root.ink
+                accent: root.accent
+                light: root.light
+                onDismissed: root.page = ""
+                onCopyRequested: value => Quickshell.execDetached(["wl-copy", "--", value])
+            }
         }
     }
 
     PanelWindow {
         id: overlay
-        visible: root.page !== "" && root.page !== "search"
+        visible: root.page !== "" && !palettePanel.visible
         screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) || Quickshell.screens[0]
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore

@@ -439,8 +439,13 @@ from the popup or notification history.
 Open clipboard history with Super+V. Text entries use compact rows, and consecutive
 image thumbnails sit side by side, wrapping when the row fills. Use Left and Right
 to move within an image row. Select a thumbnail to copy the original image back to
-the clipboard. Clipboard history also offers an explicit clear action. The emoji
-picker ships a small editable starter list.
+the clipboard. Clipboard history also offers an explicit clear action.
+
+Open the emoji picker with Super+Period or from desktop search. Browse the
+Unicode Emoji 18.0 catalog by category or search by name or emoji. Tab switches
+categories, and the arrow keys move through the grid while the search field is
+focused. Use Shift+Left or Shift+Right to select text in the search field. Click
+an emoji or press Enter to copy the selection to the clipboard.
 The Power button, Ctrl+Alt+Delete and Super+Shift+Escape open a full-screen session
 overlay with a centered two-row icon grid. It offers Lock, Suspend, Log out, Task
 manager, Settings, Shut down, Restart and BIOS / UEFI. Settings is the bottom-left
@@ -590,7 +595,7 @@ Hyprland --verify-config --config /tmp/archsetup-preview/hyprland.lua
 ansible-playbook playbooks/site.yml --syntax-check
 ansible-playbook playbooks/verify.yml --syntax-check
 ansible-playbook tests/desktop/disabled.yml --check
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Basic \
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Basic QML_XHR_ALLOW_FILE_READ=1 \
   /usr/lib/qt6/bin/qmltestrunner -input tests/desktop/qml -o -,txt
 ```
 
