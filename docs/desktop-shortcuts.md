@@ -25,8 +25,8 @@ for **Files**, and Ctrl+3 for **Actions**. Use ↑ and ↓ to select, Enter to o
 or run, and Escape or an outside click to dismiss. In **All**, typing an expression
 such as `5 * (3 + 1)` shows a result you can copy with Enter.
 
-**Actions** lists desktop commands and every managed shortcut. Search by
-action, category, or combination, such as `Super + Shift + S`. Enter runs
+**Actions** groups desktop commands and managed shortcuts under category headings.
+Search by action, category, or combination, such as `Super + Shift + S`. Enter runs
 supported desktop actions. Window-management and other compositor bindings
 display their keys for use with the relevant window. The list refreshes when
 the managed shortcut map changes.

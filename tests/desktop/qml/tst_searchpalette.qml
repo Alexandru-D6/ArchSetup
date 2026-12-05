@@ -64,6 +64,26 @@ Item {
             compare(dismissal.count, 1);
         }
 
+        function test_actions_group_by_category_and_navigate_across_headings() {
+            search.open("Actions");
+            const list = findChild(search, "desktop-search-results");
+            compare(search.results.map(item => item.detail), [
+                "Applications", "Applications", "Applications", "Applications",
+                "Utilities", "Utilities", "Utilities", "Windows", "Appearance"
+            ]);
+            tryCompare(list, "currentSection", "Applications");
+            tryVerify(() => list.itemAtIndex(0) && list.itemAtIndex(0).y > 0);
+            search.moveSelection(3);
+            keyClick(Qt.Key_Down);
+            compare(search.selected.title, "Screen snip");
+            search.query = "windows";
+            tryCompare(list, "currentSection", "Windows");
+            compare(list.count, 1);
+            verify(list.height >= list.itemAtIndex(0).height + list.headingHeight);
+            search.setScope("All");
+            tryCompare(list, "currentSection", "");
+        }
+
         function test_utility_commands_remain_available() {
             search.open("Actions");
             search.query = "color theme";

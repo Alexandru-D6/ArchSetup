@@ -88,7 +88,7 @@ FocusScope {
             items.push({key: "ALT + SHIFT", description: "Switch keyboard layout", category: "Input"});
         return items.map((binding, index) => {
             const keys = keyLabels(binding.key);
-            const category = binding.category || "Other";
+            const category = binding.category?.trim() || "Other";
             return {
                 id: "shortcut:" + index, kind: "action", title: binding.description,
                 detail: category, keys: keys, searchTerms: binding.key + " " + keys.join(" ") + " " + (binding.action || ""),
@@ -127,6 +127,12 @@ FocusScope {
         let matches = !terms.length ? items : items.map(item => ({item: item, score: rank(item, needle, terms)}))
             .filter(match => match.score >= 0 || match.item.kind === "file")
             .sort((a, b) => b.score - a.score).map(match => match.item);
+        if (scope === "Actions") {
+            const categories = [...new Set(matches.map(item => item.detail))];
+            const grouped = [];
+            for (const category of categories) grouped.push(...matches.filter(item => item.detail === category));
+            return grouped;
+        }
         if (scope === "All") {
             // Each scope retains its full list, while the combined view avoids
             // filling the first screen with aliases for identical actions.
@@ -292,20 +298,53 @@ FocusScope {
         ListView {
             id: list
             objectName: "desktop-search-results"
+            readonly property bool grouped: panel.scope === "Actions"
+            readonly property int rowHeight: grouped ? 44 : 54
+            readonly property int headingHeight: 24
+            readonly property int headingCount: grouped ? new Set(panel.results.map(item => item.detail)).size : 0
             Layout.fillWidth: true
-            Layout.preferredHeight: 54 * Math.min(count, Math.max(1, Math.floor((panel.parent.height - 184) / 54)), 7)
+            Layout.preferredHeight: grouped
+                ? Math.min(count * rowHeight + headingCount * headingHeight, 378,
+                    Math.max(rowHeight + headingHeight, panel.parent.height - 184))
+                : rowHeight * Math.min(count, Math.max(1, Math.floor((panel.parent.height - 184) / rowHeight)), 7)
             visible: count > 0
             clip: true
             model: panel.results
             currentIndex: panel.selection
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            section.property: grouped ? "detail" : ""
+            section.delegate: RowLayout {
+                id: categoryHeading
+                required property string section
+                width: list.width - 9
+                height: list.headingHeight
+                spacing: 9
+
+                Text {
+                    Layout.leftMargin: 7
+                    Layout.maximumWidth: categoryHeading.width - 16
+                    text: categoryHeading.section
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    font.family: panel.uiFont
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                    color: panel.secondaryInk
+                    Accessible.role: Accessible.Heading
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 1
+                    color: Qt.alpha(panel.ink, 0.18)
+                }
+            }
             delegate: ItemDelegate {
                 id: result
                 required property var modelData
                 required property int index
                 width: ListView.view.width - 9
-                height: 54
+                height: list.rowHeight
                 focusPolicy: Qt.NoFocus
                 hoverEnabled: true
                 highlighted: index === panel.selection
@@ -353,6 +392,7 @@ FocusScope {
                         }
                         Text {
                             Layout.fillWidth: true
+                            visible: !list.grouped
                             text: result.modelData.detail; textFormat: Text.PlainText
                             elide: Text.ElideLeft; color: panel.secondaryInk
                             font.family: panel.uiFont; font.pixelSize: 11
