@@ -24,7 +24,7 @@ ShellRoot {
         onTriggered: {
             if (root.controlCenterOpen) controlCenter.forceActiveFocus();
             else if (root.timeCenterOpen) timeCenter.forceActiveFocus();
-            else if (root.page === "overview") windows.forceActiveFocus();
+            else if (root.page === "overview") windowOverview.forceActiveFocus();
             else if (root.page === "session") sessionMenu.forceActiveFocus();
             else if (root.page === "search") searchPalette.focusSearch();
             else if (root.page === "emoji") emojiPicker.focusSearch();
@@ -64,6 +64,7 @@ ShellRoot {
     property color surface: palette.surface || (light ? "#fff8f9" : "#21161c")
     property color raised: palette.raised || (light ? "#ffe7eb" : "#35242c")
     property color ink: palette.ink || (light ? "#3d2c32" : "#f9e2e8")
+    property color muted: palette.muted || (light ? "#6f535e" : "#d7b9c4")
     property color accent: palette.accent || (light ? "#bd0056" : "#ffb1c8")
     property color onAccent: palette.onAccent || (light ? "#ffffff" : "#56122e")
     readonly property color barSurface: Qt.tint(raised, Qt.alpha(accent, 0.12))
@@ -106,6 +107,7 @@ ShellRoot {
         }
         if (name === "configuration") { openConfiguration(); return; }
         if (name === "session") sessionMenu.select("lock");
+        if (name === "overview" && page !== name) windowOverview.open(Hyprland.activeToplevel);
         if (name === "session" || name === "overview" || name === "media")
             page = page === name ? "" : name;
     }
@@ -302,7 +304,7 @@ ShellRoot {
                 configurationQuery: configurationWindow.query, configurationFocus: configurationWindow.activeFocus,
                 configurationConfirmingClose: configurationWindow.confirmingClose,
                 hyprlandWindows: Hyprland.toplevels.values.length, screens: Quickshell.screens.length,
-                overviewFocus: windows.activeFocus, selectedWindow: windows.currentIndex,
+                overviewFocus: windowOverview.activeFocus, selectedWindow: windowOverview.currentIndex,
                 selectedSessionAction: sessionMenu.selectedAction,
                 controlCenterOpen: root.controlCenterOpen, controlCenterScreen: root.controlCenterScreen,
                 notificationCount: notificationSource.notifications.length, dnd: notificationSource.dnd,
@@ -762,7 +764,7 @@ ShellRoot {
 
     PanelWindow {
         id: palettePanel
-        visible: root.page === "search" || root.page === "emoji"
+        visible: root.page === "search" || root.page === "emoji" || root.page === "overview"
         screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) || Quickshell.screens[0]
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
@@ -834,12 +836,58 @@ ShellRoot {
                 onDismissed: root.page = ""
                 onCopyRequested: value => Quickshell.execDetached(["wl-copy", "--", value])
             }
+            WindowOverview {
+                id: windowOverview
+                visible: root.page === "overview"
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.max(0, Math.min(implicitWidth, paletteSurface.width - 24))
+                height: Math.max(0, Math.min(implicitHeight, paletteSurface.height - 24))
+                y: Math.max(12, Math.min(paletteSurface.height * 0.22, paletteSurface.height - height - 12))
+                workspaces: Hyprland.workspaces.values
+                currentWorkspace: {
+                    const monitor = Hyprland.monitorFor(palettePanel.screen);
+                    const specialId = monitor?.lastIpcObject.specialWorkspace?.id;
+                    return workspaces.find(workspace => workspace.id === specialId) || monitor?.activeWorkspace || null;
+                }
+                uiFont: root.uiFont
+                surface: root.surface
+                raised: root.raised
+                ink: root.ink
+                muted: root.muted
+                accent: root.accent
+                light: root.light
+                reducedMotion: root.preferences.reducedMotion === true
+                onDismissed: root.page = ""
+                onWindowRequested: window => {
+                    root.page = "";
+                    if (window.wayland) window.wayland.activate();
+                    else if (window.lastIpcObject.address)
+                        Hyprland.dispatch("hl.dsp.focus({window=" + JSON.stringify("address:" + window.lastIpcObject.address) + "})");
+                }
+                onWindowCloseRequested: window => {
+                    if (window.wayland) window.wayland.close();
+                    else if (window.lastIpcObject.address)
+                        Hyprland.dispatch("hl.dsp.window.close({window=" + JSON.stringify("address:" + window.lastIpcObject.address) + "})");
+                }
+                onWorkspaceRequested: workspace => {
+                    root.page = "";
+                    if (workspace === currentWorkspace) return;
+                    const name = workspace.name;
+                    if (isSpecial(workspace)) {
+                        Hyprland.dispatch("hl.dsp.workspace.toggle_special(" + JSON.stringify(name.slice(8)) + ")");
+                    } else if (workspace.id > 0) {
+                        root.workspace(workspace.id);
+                    } else {
+                        Hyprland.dispatch("hl.dsp.focus({workspace=" + JSON.stringify("name:" + name) + "})");
+                    }
+                }
+            }
         }
     }
 
     PanelWindow {
         id: overlay
-        visible: root.page !== "" && !palettePanel.visible
+        visible: root.page === "session" || root.page === "media"
         screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) || Quickshell.screens[0]
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
@@ -870,9 +918,9 @@ ShellRoot {
             }
         }
         Rectangle {
-            visible: root.page !== "session"
-            width: Math.min(parent.width - 48, root.page === "overview" ? 1000 : 540)
-            height: Math.min(parent.height - 80, root.page === "overview" ? 700 : 560)
+            visible: root.page === "media"
+            width: Math.min(parent.width - 48, 540)
+            height: Math.min(parent.height - 80, 560)
             anchors.centerIn: parent; radius: 24; color: root.surface
             // Consume clicks inside the surface so only the backdrop dismisses it.
             MouseArea { anchors.fill: parent }
@@ -880,7 +928,7 @@ ShellRoot {
                 anchors.fill: parent; anchors.margins: 24; spacing: 14
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { text: root.page === "overview" ? "Your windows" : "Media"; color: root.ink; font.family: root.uiFont; font.pixelSize: 24; Layout.fillWidth: true }
+                    Text { text: "Media"; color: root.ink; font.family: root.uiFont; font.pixelSize: 24; Layout.fillWidth: true }
                     Chip { text: "Close"; onClicked: root.page = "" }
                 }
                 Item {
@@ -888,65 +936,17 @@ ShellRoot {
                     Layout.fillWidth: true; Layout.fillHeight: true
                     focus: overlay.visible
                     Keys.onEscapePressed: root.page = ""
-                    StackLayout {
+                    ColumnLayout {
                         anchors.fill: parent
-                        currentIndex: root.page === "overview" ? 0 : 1
-                        ColumnLayout {
-                            RowLayout {
-                                id: overviewWorkspaces
-                                readonly property int firstWorkspace: root.workspaceStart(Hyprland.monitorFor(overlay.screen)?.activeWorkspace?.id, 10)
-                                Repeater {
-                                    model: 10
-                                    Chip {
-                                        required property int index
-                                        readonly property int workspaceId: overviewWorkspaces.firstWorkspace + index
-                                        text: String(workspaceId)
-                                        selected: Hyprland.monitorFor(overlay.screen)?.activeWorkspace?.id === workspaceId
-                                        onClicked: { root.workspace(workspaceId); root.page = ""; }
-                                    }
-                                }
-                            }
-                            GridView {
-                                id: windows
-                                Layout.fillWidth: true; Layout.fillHeight: true
-                                clip: true; cellWidth: width > 700 ? width / 3 : width / 2; cellHeight: 200
-                                model: ToplevelManager.toplevels
-                                focus: root.page === "overview"
-                                keyNavigationEnabled: true
-                                Keys.onPressed: event => {
-                                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                        const selected = ToplevelManager.toplevels.values[Math.max(0, currentIndex)];
-                                        if (selected) { selected.activate(); root.page = ""; }
-                                        event.accepted = true;
-                                    } else if (event.key === Qt.Key_Escape) {
-                                        root.page = "";
-                                        event.accepted = true;
-                                    }
-                                }
-                                delegate: Rectangle {
-                                    id: windowCard
-                                    required property var modelData
-                                    required property int index
-                                    width: windows.cellWidth - 10; height: 190; radius: 16; color: root.raised
-                                    border.width: windows.currentIndex === index ? 2 : 0; border.color: root.accent
-                                    ScreencopyView { anchors { top: parent.top; left: parent.left; right: parent.right; bottom: title.top; margins: 8 } captureSource: windowCard.modelData; live: overlay.visible }
-                                    Text { id: title; anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 10 } text: windowCard.modelData.title; font.family: root.uiFont; color: root.ink; elide: Text.ElideRight }
-                                    MouseArea { anchors.fill: parent; onClicked: { windowCard.modelData.activate(); root.page = ""; } }
-                                }
-                            }
-                            Text { visible: windows.count === 0; text: "No open windows · Super+Enter opens a terminal"; color: root.ink }
+                        spacing: 16
+                        Text { text: root.status.media || "Nothing playing"; textFormat: Text.PlainText; color: root.ink; font.family: root.uiFont; font.pixelSize: 20; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                        RowLayout {
+                            Chip { text: "Previous"; onClicked: Quickshell.execDetached(["playerctl", "previous"]) }
+                            Chip { text: "Play / pause"; onClicked: Quickshell.execDetached(["playerctl", "play-pause"]) }
+                            Chip { text: "Next"; onClicked: Quickshell.execDetached(["playerctl", "next"]) }
                         }
-                        ColumnLayout {
-                            spacing: 16
-                            Text { text: root.status.media || "Nothing playing"; textFormat: Text.PlainText; color: root.ink; font.family: root.uiFont; font.pixelSize: 20; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                            RowLayout {
-                                Chip { text: "Previous"; onClicked: Quickshell.execDetached(["playerctl", "previous"]) }
-                                Chip { text: "Play / pause"; onClicked: Quickshell.execDetached(["playerctl", "play-pause"]) }
-                                Chip { text: "Next"; onClicked: Quickshell.execDetached(["playerctl", "next"]) }
-                            }
-                            Chip { text: "Audio devices"; onClicked: root.action("audio") }
-                            Item { Layout.fillHeight: true }
-                        }
+                        Chip { text: "Audio devices"; onClicked: root.action("audio") }
+                        Item { Layout.fillHeight: true }
                     }
                 }
             }

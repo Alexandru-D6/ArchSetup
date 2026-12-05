@@ -615,9 +615,8 @@ pass compositor arguments using `start-hyprland -- --config ...`.
    an incidental part of testing. If deployment is requested, review actual
    upgrade/adoption changes and use required sandbox privilege approval.
 
-Current limitations: overview displays all windows with workspace buttons rather
-than workspace-grouped previews; running windows have individual task buttons,
-with Web/Files pinned separately; emoji list is small. Full application-grouped
+Current limitations: running windows have individual task buttons, with
+Web/Files pinned separately. The emoji list is small. Full application-grouped
 pinning is not implemented. No arbitrary upstream installer or AUR build runs.
 Fresh-machine Brave installation is a documented prerequisite; VM uses Firefox.
 

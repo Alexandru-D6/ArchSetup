@@ -389,11 +389,15 @@ keeps the window focused. This applies to numbered/keypad, relative and scratch
 workspace shortcuts, including the Super+Alt variants. Workspace buttons focus
 workspaces and follow the active workspace's range: 1–10, 11–20, 21–30, and so on.
 The taskbar shows groups of five on narrow screens and tracks each monitor
-independently; the overview shows ten for its monitor. Button labels and
-highlights update when switching to higher-numbered workspaces.
+independently. Button labels and highlights update when switching to
+higher-numbered workspaces.
 The taskbar groups workspaces and clock in the center, with the tray,
 single control-center button on the right. Battery status appears on the left on laptops.
-The overview supports arrow navigation and Enter.
+The overview groups open windows by workspace across monitors and hides empty
+workspaces. Click a workspace heading to switch to it. Click a window or use
+the arrow keys and Enter to activate it. Click a window's × button or press
+Delete with that window selected to close it and keep the overview open.
+Escape closes the overview.
 
 After a successful apply changes shell files or preferences, Ansible refreshes
 the running managed Quickshell profile once and waits for it to respond again.
@@ -529,10 +533,8 @@ notification center, window borders and lock-screen controls. Generated files li
 Changing defaults should normally happen in inventory rather than managed files.
 
 Desktop search evaluates local arithmetic and copies the result with Enter.
-Its overview uses live window
-previews when the compositor exposes the screencopy protocol. It currently shows
-all windows rather than grouping them into workspace preview cards. This overview
-limitation supersedes the broader target specification in the project plan.
+The window overview captures window previews when opened and displays an app
+icon while a preview is unavailable.
 Launch apps through Super+Space, switch windows through Super+Tab and close
 them with Super+Q.
 
@@ -580,8 +582,6 @@ in process logs.
 ![Animated lock controls (dark preview)](images/desktop-lock-controls.png)
 
 ![Hyprlock fallback](images/desktop-lock.png)
-
-![Window overview](images/desktop-overview.png)
 
 ![Session menu](images/desktop-session.png)
 
