@@ -1,6 +1,6 @@
 // QtTest's QML mouseWheel helper only sends NoScrollPhase events. Exercise the
-// real begin/update/end sequence here: an unconsumed neutral begin used to leave
-// SwipeView's index updated while its contentX stayed on the previous page.
+// real begin/update/end sequence to check that each selected page enters the
+// viewport and that vertical lists still receive the neutral begin event.
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
@@ -30,8 +30,6 @@ int main(int argc, char **argv) {
         auto center = window->findChild<QQuickItem *>("time-center");
         auto pages = window->findChild<QQuickItem *>("time-pages");
         require(center && pages, "Missing time center or page slider");
-        auto content = pages->property("contentItem").value<QQuickItem *>();
-        require(content, "Missing page content");
         QPointingDevice touchpad("Regression touchpad", 42, QInputDevice::DeviceType::TouchPad,
             QPointingDevice::PointerType::Finger, QInputDevice::Capability::Position |
             QInputDevice::Capability::Scroll | QInputDevice::Capability::PixelScroll, 5, 0);
@@ -44,10 +42,10 @@ int main(int argc, char **argv) {
         auto checkPage = [&](int expected) {
             require(center->property("currentPage").toInt() == expected, "Wrong selected tab");
             require(QTest::qWaitFor([&] {
-                return std::abs(content->property("contentX").toDouble() - expected * pages->width()) < 1;
+                return pages->property("displayedIndex").toInt() == expected && !pages->property("busy").toBool();
             }, 1500), "Selected tab changed but the page content did not move");
             auto item = pages->property("currentItem").value<QQuickItem *>();
-            require(item && std::abs(item->mapToItem(pages, QPointF()).x()) < 1, "Selected page is outside the viewport");
+            require(item && item->isVisible() && std::abs(item->mapToItem(pages, QPointF()).x()) < 1, "Selected page is outside the viewport");
         };
         auto gesture = [&](QPointF position, QPoint pixel, QPoint angle) {
             wheel(position, {}, {}, Qt::ScrollBegin);

@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 
 Window {
-    width: 580; height: 600; visible: true
+    width: 344; height: 600; visible: true
     TimeCenter {
         objectName: "time-center"
         anchors.fill: parent

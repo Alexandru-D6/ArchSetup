@@ -77,5 +77,47 @@ Item {
             mouseClick(popup, 500, 790);
             compare(dismissal.count, 1);
         }
+        function test_pages_slide_in_a_fixed_popup() {
+            const pages = findChild(center, "time-pages");
+            const origin = popup.cardItem.x;
+            const pageTop = pages.y;
+            center.currentPage = 0;
+            verify(pages.busy);
+            tryVerify(() => pages.calendarPage.x < 0 && pages.calendarPage.x > -pages.width);
+            verify(!pages.todoPage.parent || !pages.todoPage.visible);
+            tryCompare(pages, "busy", false);
+            center.lastWheelChange = 0;
+            mouseWheel(pages, pages.width / 2, 120, -120, 0);
+            compare(center.currentPage, 1);
+            verify(pages.busy);
+            compare(popup.cardItem.width, 344);
+            compare(popup.cardItem.x, origin);
+            compare(pages.y, pageTop);
+            tryCompare(pages, "busy", false);
+            compare(pages.currentItem, pages.todoPage);
+            compare(pages.currentItem.x, 0);
+            mouseClick(popup, 250, 300);
+            compare(dismissal.count, 1);
+        }
+        function test_wrap_rapid_navigation_and_reduced_motion() {
+            const pages = findChild(center, "time-pages");
+            center.currentPage = 4;
+            tryCompare(pages, "busy", false);
+            center.forceActiveFocus();
+            keyClick(Qt.Key_Right);
+            compare(center.currentPage, 0);
+            tryVerify(() => pages.calendarPage.x > 0 && pages.calendarPage.x < pages.width);
+            center.currentPage = 1;
+            center.currentPage = 2;
+            tryCompare(pages, "currentItem", pages.clockPage);
+            tryCompare(pages, "busy", false);
+            compare(pages.currentItem.x, 0);
+            center.reducedMotion = true;
+            center.currentPage = 3;
+            compare(pages.currentItem, pages.timerPage);
+            verify(!pages.busy);
+            compare(pages.currentItem.x, 0);
+            center.reducedMotion = false;
+        }
     }
 }

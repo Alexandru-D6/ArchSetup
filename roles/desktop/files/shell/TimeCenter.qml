@@ -11,6 +11,7 @@ Rectangle {
     property color accent: "#bd0056"
     property color accentText: "white"
     property string uiFont: "DejaVu Sans"
+    property bool reducedMotion: false
     property var tasks: []
     property bool tasksEditable: true
     property string calendarMode: "days"
@@ -34,6 +35,10 @@ Rectangle {
     property date now: new Date()
     property date selectedDate: new Date()
     property date month: new Date(now.getFullYear(), now.getMonth(), 1)
+    readonly property string today: dayKey(now)
+    readonly property color mutedText: Qt.alpha(textColor, 0.72)
+    readonly property color insetColor: Qt.alpha(textColor, 0.06)
+    readonly property color lineColor: Qt.alpha(textColor, 0.16)
     property double timerRemaining: 0
     property double timerDeadline: 0
     property bool timerRunning: false
@@ -51,7 +56,13 @@ Rectangle {
     signal timerCompleted()
     radius: 20
     color: surface
-    border.color: raised
+    gradient: panelGradient
+    border.color: Qt.alpha(textColor, 0.21)
+    Gradient {
+        id: panelGradient
+        GradientStop { position: 0; color: Qt.alpha(Qt.tint(center.surface, Qt.alpha(center.accent, 0.08)), 0.96) }
+        GradientStop { position: 1; color: Qt.alpha(center.surface, 0.88) }
+    }
     focus: true
     Shortcut {
         sequence: "Escape"
@@ -61,12 +72,23 @@ Rectangle {
     }
     Keys.onLeftPressed: switchPage(-1)
     Keys.onRightPressed: switchPage(1)
-    function switchPage(delta) { pageSlider.setCurrentIndex((currentPage + delta + pages.length) % pages.length); }
+    function switchPage(delta) { currentPage = (currentPage + delta + pages.length) % pages.length; }
     function wheelPage(delta) {
         if (!delta || Date.now() - lastWheelChange < 300) return;
         lastWheelChange = Date.now(); switchPage(delta < 0 ? 1 : -1);
     }
     function dayKey(date) { return Qt.formatDate(date, "yyyy-MM-dd"); }
+    function calendarDate(index) {
+        const mondayOffset = (month.getDay() + 6) % 7;
+        return new Date(month.getFullYear(), month.getMonth(), index + 1 - mondayOffset);
+    }
+    function weekNumber(monday) {
+        // The ISO week belongs to the year containing its Thursday. UTC keeps
+        // the calculation independent of any daylight-saving-time changes.
+        const thursday = Date.UTC(monday.getFullYear(), monday.getMonth(), monday.getDate() + 3);
+        const year = new Date(thursday).getUTCFullYear();
+        return 1 + Math.floor((thursday - Date.UTC(year, 0, 1)) / (7 * 86400000));
+    }
     function duration(ms, fractions) {
         const seconds = Math.floor(Math.max(0, ms) / 1000);
         const result = String(Math.floor(seconds / 3600)).padStart(2, "0") + ":" + String(Math.floor(seconds / 60) % 60).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
@@ -146,8 +168,7 @@ Rectangle {
         if (event.accepted) wheelPage(dx);
         if (event.phase === Qt.ScrollEnd) wheelGestureAxis = 0;
     }
-    // The pager's native wheel interaction is disabled below, so neutral begin
-    // and end events can reach the vertical lists without stalling page changes.
+    // Let neutral phases and vertical gestures reach the page's scrolling controls.
     MouseArea {
         anchors.fill: parent
         z: 100
@@ -155,272 +176,523 @@ Rectangle {
         onWheel: event => center.handlePageWheel(event)
     }
     ColumnLayout {
-        anchors.fill: parent; anchors.margins: 16; spacing: 14
+        anchors.fill: parent; anchors.margins: 16; spacing: 10
         RowLayout {
             id: navigationRail
             objectName: "time-navigation"
             Layout.fillWidth: true
-            spacing: 4
+            spacing: 3
             Repeater {
                 model: center.pages
-                SettingsButton {
+                TimeButton {
                     required property int index
                     required property string modelData
-                    theme: center; text: modelData; primary: center.currentPage === index
-                    Layout.fillWidth: true
-                    onClicked: pageSlider.setCurrentIndex(index)
+                    text: modelData; highlighted: center.currentPage === index
+                    Layout.fillWidth: true; Layout.preferredWidth: Math.ceil(implicitWidth)
+                    onClicked: center.currentPage = index
                 }
             }
         }
-        ColumnLayout {
+        StackView {
+            id: pageSlider
+            objectName: "time-pages"
             Layout.fillWidth: true; Layout.fillHeight: true
-            Text { text: center.pages[center.currentPage]; color: center.textColor; font.family: center.uiFont; font.pixelSize: 24 }
-            SwipeView {
-                id: pageSlider
-                objectName: "time-pages"
-                Layout.fillWidth: true; Layout.fillHeight: true
-                clip: true
-                orientation: Qt.Horizontal
-                currentIndex: 0
-                // SwipeView's internal Flickable must not also process wheel
-                // phases intended for vertical lists. Pointer drags are handled
-                // separately, preserving the animated page transition.
-                interactive: false
-                DragHandler {
-                    id: pageDrag
-                    property real distance: 0
-                    target: null
-                    xAxis.enabled: true
-                    yAxis.enabled: false
-                    onTranslationChanged: if (active) distance = activeTranslation.x
-                    onActiveChanged: {
-                        if (active) distance = 0;
-                        else if (Math.abs(distance) > Math.min(100, pageSlider.width / 4)) center.switchPage(distance < 0 ? 1 : -1);
+            clip: true
+            property int currentIndex: 0
+            property int displayedIndex: 0
+            property int direction: 1
+            readonly property var panes: [calendarPage, todoPage, clockPage, timerPage, stopwatchPage]
+            initialItem: calendarPage
+            Component.onCompleted: showPage()
+            onCurrentIndexChanged: showPage()
+            onBusyChanged: if (!busy) Qt.callLater(showPage)
+            function showPage() {
+                if (busy || !currentItem || currentIndex === displayedIndex) return;
+                const distance = currentIndex - displayedIndex;
+                direction = (Math.abs(distance) === panes.length - 1 ? -1 : 1) * Math.sign(distance);
+                displayedIndex = currentIndex;
+                replaceCurrentItem(panes[currentIndex], {}, center.reducedMotion ? StackView.Immediate : StackView.ReplaceTransition);
+            }
+            replaceEnter: Transition {
+                NumberAnimation { property: "x"; from: pageSlider.direction * pageSlider.width; to: 0; duration: 220; easing.type: Easing.OutCubic }
+            }
+            replaceExit: Transition {
+                NumberAnimation { property: "x"; from: 0; to: -pageSlider.direction * pageSlider.width; duration: 220; easing.type: Easing.OutCubic }
+            }
+            DragHandler {
+                id: pageDrag
+                property real distance: 0
+                target: null
+                xAxis.enabled: true
+                yAxis.enabled: false
+                onTranslationChanged: if (active) distance = activeTranslation.x
+                onActiveChanged: {
+                    if (active) distance = 0;
+                    else if (Math.abs(distance) > Math.min(100, pageSlider.width / 4)) center.switchPage(distance < 0 ? 1 : -1);
+                }
+            }
+            property Item calendarPage: ColumnLayout {
+                spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    TimeButton {
+                        id: monthHeading
+                        objectName: "calendar-heading"
+                        Layout.fillWidth: true; Layout.minimumWidth: 0
+                        text: center.calendarMode === "years" ? center.yearStart + "–" + (center.yearStart + 11)
+                            : center.calendarMode === "months" ? String(center.pickerYear) : Qt.formatDate(center.month, "MMM yyyy")
+                        hint: "Choose month or year"
+                        Accessible.description: "Choose a year and month, or double-click to return to today"
+                        contentItem: Text {
+                            text: monthHeading.text; color: center.textColor
+                            font.family: center.uiFont; font.pixelSize: 17; font.weight: Font.DemiBold
+                            verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
+                        }
+                        onClicked: headerClick.restart()
+                        onDoubleClicked: center.goToday()
+                    }
+                    TimeButton {
+                        text: "‹"; labelSize: 21
+                        hint: "Previous " + (center.calendarMode === "years" ? "12 years" : center.calendarMode === "months" ? "year" : "month")
+                        Accessible.name: hint
+                        onClicked: center.navigateCalendar(-1)
+                    }
+                    TimeButton {
+                        text: "○"; labelSize: 17; hint: "Today"
+                        Accessible.name: hint
+                        onClicked: center.goToday()
+                    }
+                    TimeButton {
+                        text: "›"; labelSize: 21
+                        hint: "Next " + (center.calendarMode === "years" ? "12 years" : center.calendarMode === "months" ? "year" : "month")
+                        Accessible.name: hint
+                        onClicked: center.navigateCalendar(1)
                     }
                 }
-                ColumnLayout {
-                    RowLayout {
-                        SettingsButton { theme: center; text: "‹"; onClicked: center.navigateCalendar(-1) }
-                        SettingsButton {
-                            objectName: "calendar-heading"
-                            theme: center; Layout.fillWidth: true
-                            text: center.calendarMode === "years" ? center.yearStart + "–" + (center.yearStart + 11) : center.calendarMode === "months" ? String(center.pickerYear) : Qt.formatDate(center.month, "MMMM yyyy")
-                            Accessible.description: "Click to choose year then month; double click for today"
-                            onClicked: headerClick.restart()
-                            onDoubleClicked: center.goToday()
+                GridLayout {
+                    visible: center.calendarMode !== "days"
+                    columns: 3; Layout.fillWidth: true; Layout.fillHeight: false; Layout.preferredHeight: 212
+                    Repeater {
+                        model: 12
+                        TimeButton {
+                            required property int index
+                            Layout.fillWidth: true; Layout.fillHeight: true
+                            text: center.calendarMode === "years" ? String(center.yearStart + index) : Qt.formatDate(new Date(center.pickerYear, index, 1), "MMM")
+                            highlighted: center.calendarMode === "years" ? center.yearStart + index === center.month.getFullYear() : index === center.month.getMonth() && center.pickerYear === center.month.getFullYear()
+                            onClicked: center.calendarMode === "years" ? center.pickYear(center.yearStart + index) : center.pickMonth(index)
                         }
-                        SettingsButton { theme: center; text: "›"; onClicked: center.navigateCalendar(1) }
                     }
-                    GridLayout {
-                        visible: center.calendarMode !== "days"
-                        columns: 3; Layout.fillWidth: true; Layout.preferredHeight: 220
+                }
+                RowLayout {
+                    id: monthGrid
+                    readonly property int weekdayHeight: 20
+                    readonly property real dayHeight: (height - weekdayHeight) / 6
+                    visible: center.calendarMode === "days"
+                    Layout.fillWidth: true; Layout.fillHeight: false
+                    Layout.preferredHeight: 212; Layout.minimumHeight: 152
+                    Layout.maximumHeight: 212
+                    spacing: 4
+                    Column {
+                        Layout.preferredWidth: 22; Layout.fillHeight: true
+                        Item { width: parent.width; height: monthGrid.weekdayHeight }
                         Repeater {
-                            model: 12
-                            SettingsButton {
+                            model: 6
+                            Text {
                                 required property int index
-                                theme: center; Layout.fillWidth: true; Layout.fillHeight: true
-                                text: center.calendarMode === "years" ? String(center.yearStart + index) : Qt.formatDate(new Date(center.pickerYear, index, 1), "MMM")
-                                primary: center.calendarMode === "years" ? center.yearStart + index === center.month.getFullYear() : index === center.month.getMonth() && center.pickerYear === center.month.getFullYear()
-                                onClicked: center.calendarMode === "years" ? center.pickYear(center.yearStart + index) : center.pickMonth(index)
+                                width: parent.width; height: monthGrid.dayHeight
+                                text: center.weekNumber(center.calendarDate(index * 7))
+                                color: center.mutedText; font.family: center.uiFont; font.pixelSize: 10
+                                horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                                Accessible.name: "Week " + text
                             }
                         }
                     }
-                    GridLayout {
-                        visible: center.calendarMode === "days"
-                        columns: 7; uniformCellWidths: true; Layout.fillWidth: true; rowSpacing: 2; columnSpacing: 2
-                        Repeater {
-                            model: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-                            Text { required property string modelData; text: modelData; color: center.textColor; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 11 }
+                    Item {
+                        Layout.fillWidth: true; Layout.fillHeight: true
+                        Rectangle {
+                            anchors { right: parent.right; top: parent.top; bottom: parent.bottom; topMargin: monthGrid.weekdayHeight }
+                            width: parent.width * 2 / 7
+                            color: Qt.alpha(center.textColor, 0.07); radius: 8
                         }
-                        Repeater {
-                            model: 42
-                            Button {
-                                id: day
-                                required property int index
-                                readonly property date date: new Date(center.month.getFullYear(), center.month.getMonth(), index - ((center.month.getDay() + 6) % 7) + 1)
-                                readonly property string key: center.dayKey(date)
-                                objectName: "calendar-day-" + index
-                                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
-                                implicitWidth: 1; implicitHeight: 30; padding: 0
-                                text: String(date.getDate())
-                                opacity: date.getMonth() === center.month.getMonth() ? 1 : 0.4
-                                background: Rectangle { radius: 10; color: day.key === center.selectedDay ? center.accent : center.raised; border.width: day.key === center.dayKey(center.now) ? 1 : 0; border.color: center.accent }
-                                contentItem: Item {
-                                    Text { objectName: "day-number"; anchors.centerIn: parent; text: day.text; color: day.key === center.selectedDay ? center.accentText : center.textColor }
-                                    Rectangle {
-                                        objectName: "task-dot"
-                                        visible: center.tasks.some(task => task.day === day.key && !task.done)
-                                        width: 3; height: 3; radius: 1.5
-                                        x: parent.width / 2 + 15; anchors.verticalCenter: parent.verticalCenter
-                                        color: day.key === center.selectedDay ? center.accentText : center.textColor
-                                    }
-                                }
-                                onClicked: center.selectedDate = date
-                                Accessible.name: Qt.formatDate(date, "dddd d MMMM yyyy")
-                            }
-                        }
-                    }
-                    Text { text: Qt.formatDate(center.selectedDate, "dddd, d MMMM"); color: center.textColor }
-                    TaskList { dayFilter: center.selectedDay; Layout.fillWidth: true; Layout.fillHeight: true }
-                    RowLayout {
-                        TextField { id: dailyInput; Layout.fillWidth: true; placeholderText: "Task for this day"; onAccepted: dailyAdd.clicked() }
-                        SettingsButton { id: dailyAdd; theme: center; text: "Add"; onClicked: { center.addTask(dailyInput.text, center.selectedDay); dailyInput.clear(); } }
-                    }
-                }
-                ColumnLayout {
-                    RowLayout {
-                        Text { text: center.showCompleted ? "Completed tasks" : "Pending tasks"; color: center.textColor; Layout.fillWidth: true }
-                        SettingsButton { theme: center; text: center.showCompleted ? "Back to pending" : "Completed (" + center.todoEntries(true).length + ")"; onClicked: center.showCompleted = !center.showCompleted }
-                    }
-                    TaskList { objectName: "todo-list"; dayFilter: ""; completionFilter: center.showCompleted ? 1 : 0; Layout.fillWidth: true; Layout.fillHeight: true }
-                    RowLayout {
-                        visible: !center.showCompleted
-                        TextField { id: todoInput; Layout.fillWidth: true; placeholderText: "New todo"; onAccepted: todoAdd.clicked() }
-                        SettingsButton { id: todoAdd; theme: center; text: "Add"; onClicked: { center.addTask(todoInput.text, ""); todoInput.clear(); } }
-                    }
-                }
-                ScrollView {
-                    id: clockScroll
-                    objectName: "world-clock-scroll"
-                    clip: true
-                    contentWidth: availableWidth
-                    ColumnLayout {
-                        width: clockScroll.availableWidth; spacing: 12
-                        RowLayout {
-                            Layout.fillWidth: true; spacing: 12
-                            ClockReadout { label: "Machine time"; utc: false; Layout.fillWidth: true }
-                            ClockReadout { label: "UTC+0"; utc: true; Layout.fillWidth: true }
-                        }
-                        TextEdit { text: "Unix seconds: " + Math.floor(center.now.getTime() / 1000); readOnly: true; selectByMouse: true; color: center.textColor; Layout.fillWidth: true; horizontalAlignment: TextEdit.AlignHCenter }
-                        TimezoneSearch { Layout.fillWidth: true }
-                        Text { visible: center.availableZones.length === 0; text: center.timezoneError || "Loading timezones…"; color: center.textColor }
                         GridLayout {
-                            Layout.fillWidth: true; columns: 2
+                            anchors.fill: parent
+                            columns: 7; uniformCellWidths: true; rowSpacing: 0; columnSpacing: 0
                             Repeater {
-                                model: center.zones
-                                ColumnLayout {
-                                    id: zoneCard
+                                model: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+                                Text {
                                     required property string modelData
-                                    readonly property var time: center.timezoneTimes[modelData] || ({hour: 0, minute: 0})
-                                    Layout.fillWidth: true
-                                    Item {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        implicitWidth: 130; implicitHeight: 130
-                                        Rectangle { anchors.fill: parent; radius: width / 2; color: center.raised; border.color: center.accent }
-                                        Repeater {
-                                            model: 12
-                                            Item {
-                                                required property int index
-                                                anchors.fill: parent; rotation: index * 30
-                                                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 6; width: 2; height: 7; color: center.textColor }
-                                            }
-                                        }
-                                        Item {
-                                            anchors.fill: parent; rotation: (zoneCard.time.hour % 12 + zoneCard.time.minute / 60) * 30
-                                            Rectangle { width: 4; height: 33; radius: 2; anchors.horizontalCenter: parent.horizontalCenter; y: 32; color: center.textColor }
-                                        }
-                                        Item {
-                                            anchors.fill: parent; rotation: zoneCard.time.minute * 6
-                                            Rectangle { width: 3; height: 48; radius: 2; anchors.horizontalCenter: parent.horizontalCenter; y: 17; color: center.accent }
-                                        }
-                                        Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: center.accent }
-                                        Accessible.role: Accessible.Clock
-                                        Accessible.name: zoneCard.modelData + " " + zoneCard.time.hour + ":" + String(zoneCard.time.minute).padStart(2, "0")
-                                    }
-                                    Text { text: zoneCard.modelData; color: center.textColor; font.pixelSize: 11; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
-                                    SettingsButton { theme: center; text: "Remove"; Layout.alignment: Qt.AlignHCenter; onClicked: center.removeZone(zoneCard.modelData) }
+                                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
+                                    Layout.preferredHeight: monthGrid.weekdayHeight
+                                    text: modelData; color: center.mutedText
+                                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                                    font.family: center.uiFont; font.pixelSize: 10; font.weight: Font.DemiBold
                                 }
                             }
-                        }
-                        SettingsButton { id: conversionsButton; theme: center; text: checked ? "Hide conversions" : "More conversions"; checkable: true }
-                        ColumnLayout {
-                            visible: conversionsButton.checked; Layout.fillWidth: true
-                            TextEdit { text: "Unix milliseconds: " + center.now.getTime(); readOnly: true; selectByMouse: true; color: center.textColor }
-                            TextField { id: timestampInput; Layout.fillWidth: true; placeholderText: "Convert Unix seconds to date" }
-                            TextEdit {
-                                Layout.fillWidth: true; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap; color: center.textColor
-                                text: { const value = Number(timestampInput.text); const date = new Date(value * 1000); return !timestampInput.text.trim() ? "" : isFinite(value) && !isNaN(date.getTime()) ? date.toISOString() + "\n" + date.toString() : "Enter a valid Unix timestamp"; }
+                            Repeater {
+                                model: 42
+                                Button {
+                                    id: day
+                                    required property int index
+                                    readonly property date date: center.calendarDate(index)
+                                    readonly property string key: center.dayKey(date)
+                                    readonly property bool inMonth: date.getMonth() === center.month.getMonth()
+                                    readonly property bool selected: key === center.selectedDay
+                                    readonly property bool isToday: key === center.today
+                                    objectName: "calendar-day-" + index
+                                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
+                                    Layout.preferredHeight: monthGrid.dayHeight
+                                    implicitWidth: 1; padding: 0
+                                    hoverEnabled: true
+                                    text: String(date.getDate())
+                                    background: Rectangle {
+                                        x: (day.width - width) / 2; y: 1
+                                        width: Math.max(0, Math.min(34, day.width - 4)); height: Math.max(0, day.height - 2)
+                                        radius: 7
+                                        color: day.selected || day.isToday ? Qt.alpha(center.accent, 0.15)
+                                            : day.hovered || day.down ? Qt.alpha(center.textColor, 0.10) : "transparent"
+                                        border.width: day.selected || day.visualFocus ? 1 : 0
+                                        border.color: center.accent
+                                    }
+                                    contentItem: Item {
+                                        Text {
+                                            objectName: "day-number"
+                                            anchors.centerIn: parent; anchors.verticalCenterOffset: -2
+                                            text: day.text
+                                            color: day.selected || day.isToday || day.inMonth ? center.textColor : Qt.alpha(center.textColor, 0.52)
+                                            font.family: center.uiFont; font.pixelSize: 13
+                                            font.weight: day.selected || day.isToday ? Font.Bold : Font.Medium
+                                        }
+                                        Rectangle {
+                                            objectName: "task-dot"
+                                            visible: center.tasks.some(task => task.day === day.key && !task.done)
+                                            width: 4; height: 4; radius: 2
+                                            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 3 }
+                                            color: center.accent
+                                        }
+                                    }
+                                    onClicked: center.selectedDate = date
+                                    Accessible.name: Qt.formatDate(date, "dddd d MMMM yyyy")
+                                    Accessible.description: day.isToday ? "Today" : ""
+                                }
                             }
                         }
                     }
                 }
-                ColumnLayout {
-                    Layout.maximumWidth: Infinity
-                    Item { Layout.fillHeight: true }
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter; Layout.fillWidth: false; Layout.preferredWidth: 350; Layout.maximumWidth: 350; spacing: 2
-                        TimerNumber { objectName: "timer-hours"; label: "Hours"; value: center.timerHours; maximum: 99; displayed: Math.floor(Math.ceil(center.timerRemaining / 1000) / 3600); onEdited: value => center.setTimerPart("timerHours", value) }
-                        Text { text: ":"; font.pixelSize: 46; color: center.accent }
-                        TimerNumber { objectName: "timer-minutes"; label: "Minutes"; value: center.timerMinutes; maximum: 59; displayed: Math.floor(Math.ceil(center.timerRemaining / 1000) / 60) % 60; onEdited: value => center.setTimerPart("timerMinutes", value) }
-                        Text { text: ":"; font.pixelSize: 46; color: center.accent }
-                        TimerNumber { objectName: "timer-seconds"; label: "Seconds"; value: center.timerSeconds; maximum: 59; displayed: Math.ceil(center.timerRemaining / 1000) % 60; onEdited: value => center.setTimerPart("timerSeconds", value) }
+                SectionDivider {
+                    label: center.selectedDay === center.today ? "Today" : Qt.formatDate(center.selectedDate, "dddd, d MMMM")
+                }
+                TaskList {
+                    dayFilter: center.selectedDay
+                    Layout.fillWidth: true; Layout.fillHeight: true
+                }
+                TaskComposer { taskDay: center.selectedDay; placeholder: "Task for this day" }
+            }
+            property Item todoPage: ColumnLayout {
+                spacing: 8
+                RowLayout {
+                    Text {
+                        text: center.showCompleted ? "Completed tasks" : "Pending tasks"
+                        Layout.fillWidth: true
+                        color: center.textColor; font.family: center.uiFont; font.pixelSize: 17; font.weight: Font.DemiBold
+                        elide: Text.ElideRight
                     }
-                    Text { text: "Time is up!"; visible: center.timerFinished; color: center.textColor; Layout.alignment: Qt.AlignHCenter }
+                    TimeButton {
+                        text: center.showCompleted ? "Back to pending" : "Completed (" + center.todoEntries(true).length + ")"
+                        highlighted: center.showCompleted
+                        onClicked: center.showCompleted = !center.showCompleted
+                    }
+                }
+                TaskList { objectName: "todo-list"; dayFilter: ""; completionFilter: center.showCompleted ? 1 : 0; Layout.fillWidth: true; Layout.fillHeight: true }
+                TaskComposer { visible: !center.showCompleted; taskDay: ""; placeholder: "New todo" }
+            }
+            property Item clockPage: ScrollView {
+                id: clockScroll
+                objectName: "world-clock-scroll"
+                clip: true
+                contentWidth: availableWidth
+                ColumnLayout {
+                    width: clockScroll.availableWidth; spacing: 8
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: 8
+                        ClockReadout { label: "Machine time"; utc: false; Layout.fillWidth: true }
+                        ClockReadout { label: "UTC+0"; utc: true; Layout.fillWidth: true }
+                    }
+                    ReadOnlyValue {
+                        text: "Unix seconds: " + Math.floor(center.now.getTime() / 1000)
+                        horizontalAlignment: TextEdit.AlignHCenter
+                    }
+                    SectionDivider { label: "World clocks" }
+                    TimezoneSearch { Layout.fillWidth: true }
+                    Text {
+                        visible: center.availableZones.length === 0; text: center.timezoneError || "Loading timezones…"
+                        Layout.fillWidth: true; wrapMode: Text.Wrap
+                        color: center.mutedText; font.family: center.uiFont; font.pixelSize: 12
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true; columns: 2; uniformCellWidths: true
+                        rowSpacing: 8; columnSpacing: 8
+                        Repeater {
+                            model: center.zones
+                            ColumnLayout {
+                                id: zoneCard
+                                required property string modelData
+                                readonly property var time: center.timezoneTimes[modelData] || ({hour: 0, minute: 0})
+                                Layout.fillWidth: true
+                                Item {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    implicitWidth: 108; implicitHeight: 108
+                                    Rectangle { anchors.fill: parent; radius: width / 2; color: center.insetColor; border.color: center.lineColor }
+                                    Repeater {
+                                        model: 12
+                                        Item {
+                                            required property int index
+                                            anchors.fill: parent; rotation: index * 30
+                                            Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 6; width: 2; height: 7; color: center.textColor }
+                                        }
+                                    }
+                                    Item {
+                                        anchors.fill: parent; rotation: (zoneCard.time.hour % 12 + zoneCard.time.minute / 60) * 30
+                                        Rectangle { width: 4; height: 28; radius: 2; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.verticalCenter; color: center.textColor }
+                                    }
+                                    Item {
+                                        anchors.fill: parent; rotation: zoneCard.time.minute * 6
+                                        Rectangle { width: 3; height: 40; radius: 1.5; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.verticalCenter; color: center.accent }
+                                    }
+                                    Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: center.accent }
+                                    Accessible.role: Accessible.Clock
+                                    Accessible.name: zoneCard.modelData + " " + zoneCard.time.hour + ":" + String(zoneCard.time.minute).padStart(2, "0")
+                                }
+                                Text {
+                                    text: zoneCard.modelData; textFormat: Text.PlainText
+                                    color: center.textColor; font.family: center.uiFont; font.pixelSize: 11
+                                    Layout.fillWidth: true; Layout.minimumWidth: 0
+                                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
+                                }
+                                TimeButton {
+                                    text: "Remove"; Layout.alignment: Qt.AlignHCenter
+                                    enabled: center.zonesEditable
+                                    Accessible.name: "Remove " + zoneCard.modelData
+                                    onClicked: center.removeZone(zoneCard.modelData)
+                                }
+                            }
+                        }
+                    }
+                    TimeButton { id: conversionsButton; text: checked ? "Hide conversions" : "More conversions"; checkable: true; highlighted: checked }
+                    ColumnLayout {
+                        visible: conversionsButton.checked; Layout.fillWidth: true
+                        ReadOnlyValue { text: "Unix milliseconds: " + center.now.getTime() }
+                        TimeField { id: timestampInput; Layout.fillWidth: true; placeholderText: "Convert Unix seconds to date" }
+                        ReadOnlyValue {
+                            text: { const value = Number(timestampInput.text); const date = new Date(value * 1000); return !timestampInput.text.trim() ? "" : isFinite(value) && !isNaN(date.getTime()) ? date.toISOString() + "\n" + date.toString() : "Enter a valid Unix timestamp"; }
+                        }
+                    }
+                }
+            }
+            property Item timerPage: ColumnLayout {
+                Layout.maximumWidth: Infinity
+                Item { Layout.fillHeight: true }
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter; Layout.fillWidth: true; Layout.maximumWidth: 300; spacing: 4
+                    TimerNumber { objectName: "timer-hours"; label: "Hours"; value: center.timerHours; maximum: 99; displayed: Math.floor(Math.ceil(center.timerRemaining / 1000) / 3600); onEdited: value => center.setTimerPart("timerHours", value) }
+                    TimerSeparator {}
+                    TimerNumber { objectName: "timer-minutes"; label: "Minutes"; value: center.timerMinutes; maximum: 59; displayed: Math.floor(Math.ceil(center.timerRemaining / 1000) / 60) % 60; onEdited: value => center.setTimerPart("timerMinutes", value) }
+                    TimerSeparator {}
+                    TimerNumber { objectName: "timer-seconds"; label: "Seconds"; value: center.timerSeconds; maximum: 59; displayed: Math.ceil(center.timerRemaining / 1000) % 60; onEdited: value => center.setTimerPart("timerSeconds", value) }
+                }
+                Text {
+                    text: "Time is up!"; visible: center.timerFinished; color: center.textColor
+                    Layout.alignment: Qt.AlignHCenter
+                    font.family: center.uiFont; font.pixelSize: 13
+                }
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    TimeButton {
+                        text: center.timerRunning ? "Pause" : center.timerRemaining > 0 ? "Resume" : "Start"
+                        highlighted: true; Layout.preferredWidth: 66
+                        onClicked: {
+                            center.tick();
+                            if (center.timerRunning) center.timerRunning = false;
+                            else {
+                                if (center.timerRemaining <= 0) center.timerRemaining = (center.timerHours * 3600 + center.timerMinutes * 60 + center.timerSeconds) * 1000;
+                                center.timerFinished = false;
+                                center.timerDeadline = Date.now() + center.timerRemaining;
+                                center.timerRunning = center.timerRemaining > 0;
+                            }
+                        }
+                    }
+                    TimeButton { text: "Reset"; Layout.preferredWidth: 66; onClicked: { center.timerRunning = false; center.timerRemaining = 0; center.timerFinished = false; } }
+                }
+                Item { Layout.fillHeight: true }
+            }
+            property Item stopwatchPage: Item {
+                ColumnLayout {
+                    id: stopwatchControls
+                    anchors { verticalCenter: parent.verticalCenter; horizontalCenter: parent.horizontalCenter; verticalCenterOffset: -44 }
+                    width: parent.width
+                    Text {
+                        objectName: "stopwatch-display"; text: center.duration(center.elapsed, true)
+                        font.family: center.uiFont; font.pixelSize: 42; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 20
+                        Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; color: center.accent
+                    }
                     RowLayout {
                         Layout.alignment: Qt.AlignHCenter
-                        SettingsButton {
-                            theme: center; text: center.timerRunning ? "Pause" : center.timerRemaining > 0 ? "Resume" : "Start"; primary: true
+                        TimeButton {
+                            text: center.stopwatchRunning ? "Pause" : "Start"; highlighted: true
+                            Layout.preferredWidth: 66
                             onClicked: {
-                                center.tick();
-                                if (center.timerRunning) center.timerRunning = false;
-                                else {
-                                    if (center.timerRemaining <= 0) center.timerRemaining = (center.timerHours * 3600 + center.timerMinutes * 60 + center.timerSeconds) * 1000;
-                                    center.timerFinished = false;
-                                    center.timerDeadline = Date.now() + center.timerRemaining;
-                                    center.timerRunning = center.timerRemaining > 0;
-                                }
+                                center.now = new Date();
+                                if (center.stopwatchRunning) center.stopwatchElapsed = center.elapsed;
+                                else center.stopwatchStarted = Date.now();
+                                center.stopwatchRunning = !center.stopwatchRunning;
                             }
                         }
-                        SettingsButton { theme: center; text: "Reset"; onClicked: { center.timerRunning = false; center.timerRemaining = 0; center.timerFinished = false; } }
+                        TimeButton { text: "Lap"; Layout.preferredWidth: 54; enabled: center.stopwatchRunning; onClicked: center.laps = [center.elapsed].concat(center.laps) }
+                        TimeButton { text: "Reset"; Layout.preferredWidth: 54; onClicked: { center.stopwatchRunning = false; center.stopwatchElapsed = 0; center.laps = []; } }
                     }
-                    Item { Layout.fillHeight: true }
                 }
-                Item {
-                    ColumnLayout {
-                        id: stopwatchControls
-                        anchors.centerIn: parent
-                        width: parent.width
-                        Text { objectName: "stopwatch-display"; text: center.duration(center.elapsed, true); font.pixelSize: 48; fontSizeMode: Text.Fit; minimumPixelSize: 24; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; color: center.accent }
+                SectionDivider {
+                    id: lapHeading
+                    anchors { top: stopwatchControls.bottom; left: parent.left; right: parent.right; topMargin: 20 }
+                    visible: center.laps.length > 0
+                    label: "Laps"
+                }
+                ListView {
+                    id: lapList
+                    objectName: "stopwatch-laps"
+                    anchors { top: lapHeading.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; topMargin: 8 }
+                    clip: true; model: center.laps; spacing: 4
+                    ScrollBar.vertical: ScrollBar {}
+                    delegate: Rectangle {
+                        id: lap
+                        required property int index
+                        required property double modelData
+                        width: lapList.width; height: 34; radius: 8; color: center.insetColor
                         RowLayout {
-                            Layout.alignment: Qt.AlignHCenter
-                            SettingsButton {
-                                theme: center; text: center.stopwatchRunning ? "Pause" : "Start"; primary: true
-                                onClicked: {
-                                    center.now = new Date();
-                                    if (center.stopwatchRunning) center.stopwatchElapsed = center.elapsed;
-                                    else center.stopwatchStarted = Date.now();
-                                    center.stopwatchRunning = !center.stopwatchRunning;
-                                }
+                            anchors { fill: parent; leftMargin: 10; rightMargin: 12 }
+                            Text {
+                                text: "Lap " + (center.laps.length - lap.index)
+                                Layout.fillWidth: true
+                                color: center.mutedText; font.family: center.uiFont; font.pixelSize: 11
                             }
-                            SettingsButton { theme: center; text: "Lap"; enabled: center.stopwatchRunning; onClicked: center.laps = [center.elapsed].concat(center.laps) }
-                            SettingsButton { theme: center; text: "Reset"; onClicked: { center.stopwatchRunning = false; center.stopwatchElapsed = 0; center.laps = []; } }
+                            Text {
+                                text: center.duration(lap.modelData, true)
+                                color: center.textColor; font.family: center.uiFont; font.pixelSize: 13; font.weight: Font.DemiBold
+                            }
                         }
-                    }
-                    ListView {
-                        objectName: "stopwatch-laps"
-                        anchors { top: stopwatchControls.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; topMargin: 24 }
-                        clip: true; model: center.laps
-                        ScrollBar.vertical: ScrollBar {}
-                        delegate: Text { required property int index; required property double modelData; text: "Lap " + (center.laps.length - index) + "     " + center.duration(modelData, true); color: center.textColor; height: 32 }
                     }
                 }
             }
         }
     }
-    component ClockReadout: ColumnLayout {
+    component TimeButton: Button {
+        id: timeButton
+        property string hint: ""
+        property int labelSize: 11
+        implicitWidth: Math.ceil(implicitContentWidth + leftPadding + rightPadding)
+        implicitHeight: 30
+        horizontalPadding: 6
+        verticalPadding: 4
+        hoverEnabled: enabled
+        opacity: enabled ? 1 : 0.55
+        contentItem: Text {
+            text: timeButton.text
+            color: timeButton.highlighted ? center.textColor : center.mutedText
+            font.family: center.uiFont; font.pixelSize: timeButton.labelSize; font.weight: Font.DemiBold
+            horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        background: Rectangle {
+            radius: 8
+            color: timeButton.highlighted ? Qt.alpha(center.accent, 0.19)
+                : timeButton.hovered || timeButton.down ? Qt.alpha(center.textColor, 0.09) : "transparent"
+            border.width: timeButton.visualFocus ? 1 : 0
+            border.color: center.accent
+        }
+        ToolTip.text: hint
+        ToolTip.visible: hovered && hint !== ""
+        ToolTip.delay: 650
+    }
+    component TimeField: TextField {
+        id: field
+        implicitHeight: 34
+        leftPadding: 8; rightPadding: 8
+        color: center.textColor; placeholderTextColor: center.mutedText
+        selectionColor: center.accent; selectedTextColor: center.accentText
+        font.family: center.uiFont; font.pixelSize: 12
+        selectByMouse: true
+        background: Rectangle {
+            radius: 8; color: center.insetColor
+            border.color: field.activeFocus ? center.accent : center.lineColor
+        }
+    }
+    component TaskComposer: RowLayout {
+        id: composer
+        required property string taskDay
+        required property string placeholder
+        Layout.fillWidth: true
+        TimeField {
+            id: taskInput
+            Layout.fillWidth: true
+            placeholderText: composer.placeholder
+            enabled: center.tasksEditable
+            onAccepted: if (addTaskButton.enabled) addTaskButton.clicked()
+        }
+        TimeButton {
+            id: addTaskButton
+            text: "Add"; highlighted: enabled
+            enabled: center.tasksEditable && taskInput.text.trim().length > 0
+            onClicked: {
+                center.addTask(taskInput.text, composer.taskDay);
+                taskInput.clear();
+            }
+        }
+    }
+    component SectionDivider: RowLayout {
+        id: section
+        required property string label
+        Layout.fillWidth: true
+        spacing: 8
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: center.lineColor }
+        Text {
+            text: section.label; color: center.mutedText; font.family: center.uiFont; font.pixelSize: 12
+        }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: center.lineColor }
+    }
+    component ReadOnlyValue: TextEdit {
+        Layout.fillWidth: true
+        readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap
+        color: center.mutedText; selectionColor: center.accent; selectedTextColor: center.accentText
+        font.family: center.uiFont; font.pixelSize: 12
+    }
+    component ClockReadout: Rectangle {
+        id: readout
         required property string label
         required property bool utc
-        Text { text: parent.label; color: center.textColor; Layout.alignment: Qt.AlignHCenter }
-        Text {
-            objectName: parent.utc ? "utc-clock-time" : "machine-clock-time"
-            text: parent.utc ? center.now.toISOString().slice(11, 19) : Qt.formatTime(center.now, "HH:mm:ss")
-            color: center.accent; font.family: center.uiFont; font.pixelSize: 32
-            fontSizeMode: Text.Fit; minimumPixelSize: 18
-            Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
-        }
-        Text {
-            text: Qt.formatDate(parent.utc ? new Date(center.now.getUTCFullYear(), center.now.getUTCMonth(), center.now.getUTCDate()) : center.now, "dddd, d MMMM yyyy")
-            color: center.textColor; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
+        Layout.minimumWidth: 0
+        implicitHeight: readoutContent.implicitHeight + 20
+        radius: 8; color: center.insetColor
+        ColumnLayout {
+            id: readoutContent
+            anchors { fill: parent; margins: 10 }
+            spacing: 4
+            Text {
+                text: readout.label; color: center.mutedText; Layout.alignment: Qt.AlignHCenter
+                font.family: center.uiFont; font.pixelSize: 11; font.weight: Font.DemiBold
+            }
+            Text {
+                objectName: readout.utc ? "utc-clock-time" : "machine-clock-time"
+                text: readout.utc ? center.now.toISOString().slice(11, 19) : Qt.formatTime(center.now, "HH:mm:ss")
+                color: center.accent; font.family: center.uiFont; font.pixelSize: 24
+                fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14
+                Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
+            }
+            Text {
+                text: Qt.formatDate(readout.utc ? new Date(center.now.getUTCFullYear(), center.now.getUTCMonth(), center.now.getUTCDate()) : center.now, "ddd, d MMM yyyy")
+                color: center.mutedText; font.family: center.uiFont; font.pixelSize: 11
+                Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
+                fontSizeMode: Text.HorizontalFit; minimumPixelSize: 9
+            }
         }
     }
     component TimezoneSearch: RowLayout {
@@ -446,24 +718,12 @@ Rectangle {
             results.currentIndex = Math.max(0, Math.min(matches.length - 1, results.currentIndex + delta));
             results.positionViewAtIndex(results.currentIndex, ListView.Contain);
         }
-        TextField {
+        TimeField {
             id: input
             objectName: "timezone-search-input"
             Layout.fillWidth: true
-            implicitHeight: 40
             enabled: center.zonesEditable
             placeholderText: "Search timezones (e.g. Madrid)"
-            color: center.textColor
-            placeholderTextColor: center.textColor
-            selectionColor: center.accent; selectedTextColor: center.accentText
-            font.family: center.uiFont; font.pixelSize: 13
-            leftPadding: 12; rightPadding: 12
-            selectByMouse: true
-            background: Rectangle {
-                radius: 12; color: center.surface
-                border.width: input.activeFocus ? 2 : 1
-                border.color: input.activeFocus ? center.accent : center.raised
-            }
             Accessible.name: "Search timezones"
             onAccepted: search.submit()
             Keys.onDownPressed: search.moveSelection(1)
@@ -482,8 +742,8 @@ Rectangle {
                 closePolicy: Popup.CloseOnPressOutsideParent
                 visible: center.visible && center.currentPage === 2 && input.activeFocus && input.text.trim().length > 0
                 background: Rectangle {
-                    radius: 12; color: center.surface
-                    border.color: center.raised
+                    radius: 8; color: center.surface
+                    border.color: center.lineColor
                 }
                 contentItem: Item {
                     ListView {
@@ -526,20 +786,25 @@ Rectangle {
                 }
             }
         }
-        SettingsButton {
+        TimeButton {
             objectName: "timezone-search-add"
-            theme: center; text: "Add"
+            text: "Add"; highlighted: enabled
             enabled: center.zonesEditable && input.text.trim().length > 0 && search.matches.length > 0
             onClicked: search.submit()
         }
     }
+    component TimerSeparator: Text {
+        text: ":"; font.family: center.uiFont; font.pixelSize: 24; color: center.mutedText
+        Layout.alignment: Qt.AlignTop; Layout.topMargin: 32; Layout.preferredHeight: 60
+        verticalAlignment: Text.AlignVCenter
+    }
     component TimerArrow: Button {
         id: arrow
-        implicitHeight: 34
+        implicitHeight: 28
         hoverEnabled: enabled
         opacity: enabled ? (hovered || visualFocus ? 1 : 0.55) : 0.25
-        contentItem: Text { text: arrow.text; color: center.textColor; font.pixelSize: 30; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-        background: Rectangle { radius: 12; color: arrow.enabled && (arrow.hovered || arrow.visualFocus) ? center.raised : "transparent" }
+        contentItem: Text { text: arrow.text; color: center.textColor; font.pixelSize: 22; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+        background: Rectangle { radius: 8; color: arrow.enabled && (arrow.hovered || arrow.visualFocus) ? center.insetColor : "transparent" }
     }
     component TimerNumber: ColumnLayout {
         id: number
@@ -556,14 +821,16 @@ Rectangle {
             numberInput.text = Qt.binding(() => String(number.currentValue).padStart(2, "0"));
         }
         spacing: 4
-        Layout.preferredWidth: 94; Layout.maximumWidth: 104
+        Layout.fillWidth: true; Layout.preferredWidth: 82; Layout.minimumWidth: 0
         TimerArrow { objectName: "increase"; text: "▴"; Layout.fillWidth: true; enabled: !center.timerRunning; Accessible.name: "Increase " + number.label; onClicked: number.adjust(1) }
-        TextField {
+        TimeField {
             id: numberInput
             objectName: "timer-number-input"
-            Layout.preferredWidth: 80; Layout.maximumWidth: 80; Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true; Layout.minimumWidth: 0
+            implicitHeight: 60
+            leftPadding: 2; rightPadding: 2
             text: String(number.currentValue).padStart(2, "0")
-            font.pixelSize: 42; horizontalAlignment: TextInput.AlignHCenter; color: center.accent
+            font.pixelSize: 38; horizontalAlignment: TextInput.AlignHCenter; color: center.accent
             readOnly: center.timerRunning
             hoverEnabled: !readOnly
             validator: IntValidator { bottom: 0; top: number.maximum }
@@ -594,7 +861,7 @@ Rectangle {
             }
         }
         TimerArrow { objectName: "decrease"; text: "▾"; Layout.fillWidth: true; enabled: !center.timerRunning; Accessible.name: "Decrease " + number.label; onClicked: number.adjust(-1) }
-        Text { text: number.label; color: center.textColor; font.pixelSize: 11; Layout.alignment: Qt.AlignHCenter }
+        Text { text: number.label; color: center.mutedText; font.family: center.uiFont; font.pixelSize: 11; Layout.alignment: Qt.AlignHCenter }
 
     }
     component TaskList: ListView {
@@ -604,14 +871,62 @@ Rectangle {
         clip: true; spacing: 4
         model: center.tasks.map((task, index) => ({task: task, sourceIndex: index})).filter(entry => entry.task.day === dayFilter && (completionFilter < 0 || entry.task.done === (completionFilter === 1)))
         ScrollBar.vertical: ScrollBar {}
-        Text { visible: list.count === 0; text: "No tasks yet"; color: center.textColor }
-        delegate: RowLayout {
-            id: taskRow
+        Text {
+            visible: list.count === 0
+            text: "No tasks yet"
+            color: center.mutedText
+            font.family: center.uiFont
+        }
+        delegate: Rectangle {
+            id: taskCard
             required property var modelData
+            readonly property bool done: modelData.task.done
             width: list.width
-            CheckBox { checked: taskRow.modelData.task.done; onClicked: center.changeTask(taskRow.modelData.sourceIndex, false); Accessible.name: taskRow.modelData.task.text }
-            Text { text: taskRow.modelData.task.text; textFormat: Text.PlainText; font.strikeout: taskRow.modelData.task.done; color: center.textColor; wrapMode: Text.Wrap; Layout.fillWidth: true }
-            SettingsButton { theme: center; text: "×"; Accessible.name: "Delete task"; onClicked: center.changeTask(taskRow.modelData.sourceIndex, true) }
+            height: taskContents.implicitHeight + 10
+            radius: 8
+            color: Qt.alpha(done ? center.textColor : center.accent, done ? 0.06 : 0.12)
+            Rectangle {
+                anchors { top: parent.top; bottom: parent.bottom; left: parent.left; margins: 4 }
+                width: 3; radius: 1.5
+                color: taskCard.done ? center.mutedText : center.accent
+            }
+            RowLayout {
+                id: taskContents
+                anchors { fill: parent; margins: 5; leftMargin: 12 }
+                spacing: 6
+                CheckBox {
+                    id: taskCheck
+                    checked: taskCard.done
+                    enabled: center.tasksEditable
+                    padding: 4
+                    indicator: Rectangle {
+                        x: (taskCheck.width - width) / 2; y: (taskCheck.height - height) / 2
+                        implicitWidth: 16; implicitHeight: 16; radius: 4
+                        color: taskCheck.checked ? center.accent : "transparent"
+                        border.color: taskCheck.visualFocus ? center.accent : center.mutedText
+                        border.width: taskCheck.visualFocus ? 2 : 1
+                        Text {
+                            anchors.centerIn: parent; visible: taskCheck.checked
+                            text: "✓"; color: center.accentText; font.pixelSize: 12
+                        }
+                    }
+                    onClicked: center.changeTask(taskCard.modelData.sourceIndex, false)
+                    Accessible.name: taskCard.modelData.task.text
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: taskCard.modelData.task.text; textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: taskCard.done ? center.mutedText : center.textColor
+                    font.family: center.uiFont; font.pixelSize: 13; font.strikeout: taskCard.done
+                }
+                TimeButton {
+                    text: "×"; labelSize: 16; hint: "Delete task"
+                    enabled: center.tasksEditable
+                    Accessible.name: hint
+                    onClicked: center.changeTask(taskCard.modelData.sourceIndex, true)
+                }
+            }
         }
     }
 }

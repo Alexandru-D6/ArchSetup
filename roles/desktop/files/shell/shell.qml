@@ -670,6 +670,7 @@ ShellRoot {
                 anchors.fill: parent
                 surface: root.surface; raised: root.raised; textColor: root.ink
                 accent: root.accent; accentText: root.onAccent; uiFont: root.uiFont
+                reducedMotion: root.preferences.reducedMotion === true
                 timezoneTimes: worldClockSource.times
                 timezoneError: worldClockSource.error
                 zonesEditable: root.zonesLoaded

@@ -99,6 +99,12 @@ hl.layer_rule({
     blur = true,
     ignore_alpha = 0.1,
 })
+hl.layer_rule({
+    name = "archsetup-calendar-glass",
+    match = { namespace = "^archsetup-time-center$" },
+    blur = true,
+    ignore_alpha = 0.1,
+})
 hl.env("XCURSOR_SIZE", "24")
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.on("hyprland.start", function() hl.exec_cmd(root .. "/bin/session-services") end)

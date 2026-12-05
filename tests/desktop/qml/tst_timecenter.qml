@@ -3,7 +3,7 @@ import QtTest
 import "../../../roles/desktop/files/shell"
 
 Item {
-    width: 580; height: 600
+    width: 344; height: 600
     TimeCenter { id: center; anchors.fill: parent }
     SignalSpy { id: dismissal; target: center; signalName: "closed" }
     SignalSpy { id: completion; target: center; signalName: "timerCompleted" }
@@ -16,7 +16,8 @@ Item {
             center.stopwatchRunning = false; center.stopwatchElapsed = 0;
             center.showCompleted = false;
             center.lastWheelChange = 0;
-            wait(300);
+            const pages = findChild(center, "time-pages");
+            tryVerify(() => !pages.busy && pages.currentItem === pages.calendarPage);
         }
         function test_heading_single_then_year_then_month() {
             center.month = new Date(2024, 3, 1);
@@ -67,7 +68,7 @@ Item {
             input.clear();
             wait(30);
             const searchHeight = search.height;
-            compare(input.background.color, center.surface);
+            compare(input.background.color, center.insetColor);
             mouseClick(input);
             keyClick(Qt.Key_M);
             tryCompare(results, "count", 2);
@@ -243,12 +244,15 @@ Item {
             mouseWheel(pages, 200, 150, -120, 0);
             tryCompare(center, "currentPage", 2);
             tryCompare(pages, "currentIndex", 2);
-            tryVerify(() => Math.abs(pages.contentItem.contentX - 2 * pages.width) < 1);
+            tryCompare(pages, "busy", false);
+            compare(pages.currentItem, pages.clockPage);
             tryVerify(() => Math.abs(pages.currentItem.mapToItem(pages, 0, 0).x) < 1);
             center.lastWheelChange = 0;
             mouseWheel(pages, 200, 150, 120, 0);
             tryCompare(pages, "currentIndex", 1);
-            tryVerify(() => Math.abs(pages.contentItem.contentX - pages.width) < 1);
+            tryCompare(pages, "busy", false);
+            compare(pages.currentItem, pages.todoPage);
+            compare(pages.currentItem.mapToItem(pages, 0, 0).x, 0);
         }
         function test_calendar_first_task_keeps_cells_and_digits_fixed() {
             center.tasks = []; wait(30);

@@ -17,7 +17,7 @@ Item {
     }
     Item {
         id: card
-        width: Math.max(1, Math.min(580, surface.width - 16))
+        width: Math.max(1, Math.min(344, surface.width - 16))
         height: Math.max(1, Math.min(600, surface.height - 64))
         anchors.horizontalCenter: parent.horizontalCenter
         y: surface.bottomBar ? surface.height - height - 46 : 46
