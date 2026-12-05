@@ -67,7 +67,6 @@ ShellRoot {
     property color muted: palette.muted || (light ? "#6f535e" : "#d7b9c4")
     property color accent: palette.accent || (light ? "#bd0056" : "#ffb1c8")
     readonly property color accentText: root.palette.onAccent || (root.light ? "#ffffff" : "#56122e")
-    readonly property color barSurface: Qt.tint(raised, Qt.alpha(accent, 0.12))
     Component.onCompleted: {
         // Load the initial theme before Quickshell creates the bar's windows.
         try { userState = JSON.parse(stateFile.text()); } catch (e) { console.warn(e); }
@@ -151,7 +150,6 @@ ShellRoot {
         return false;
     }
     function workspace(number) { Hyprland.dispatch("hl.dsp.focus({workspace=" + number + "})"); }
-    function workspaceStart(active, count) { return Math.floor((Math.max(1, active || 1) - 1) / count) * count + 1; }
     function control(name) {
         if (name === "dnd") notificationSource.dnd = !notificationSource.dnd;
         else if (name === "bar") barVisible = !barVisible;
@@ -327,24 +325,18 @@ ShellRoot {
     component Chip: Button {
         id: chip
         property bool selected: false
-        property bool urgent: false
-        property bool barStyle: false
-        property color idleColor: barStyle ? root.barSurface : "transparent"
-        property color hoverColor: barStyle ? Qt.tint(root.barSurface, Qt.alpha(root.accent, 0.18)) : root.raised
-        property color selectedHoverColor: root.accent
-        property color selectedTextColor: barStyle ? "#000000" : root.accentText
         padding: 0
         implicitHeight: 30
         implicitWidth: Math.max(34, contentItem.implicitWidth + 22)
         hoverEnabled: true
         background: Rectangle {
             radius: height / 2
-            color: chip.selected ? (chip.hovered ? chip.selectedHoverColor : root.accent) : (chip.hovered || chip.visualFocus ? chip.hoverColor : chip.idleColor)
-            border.width: chip.visualFocus || chip.urgent ? 2 : 0
+            color: chip.selected ? root.accent : chip.hovered || chip.visualFocus ? root.raised : "transparent"
+            border.width: chip.visualFocus ? 2 : 0
             border.color: root.accent
         }
         contentItem: Text {
-            text: chip.text; color: chip.selected ? chip.selectedTextColor : root.ink
+            text: chip.text; color: chip.selected ? root.accentText : root.ink
             font.family: root.uiFont; font.pixelSize: 13
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
@@ -404,128 +396,99 @@ ShellRoot {
             screen: modelData
             visible: root.barVisible
             anchors { top: !root.barBottom; bottom: root.barBottom; left: true; right: true }
-            implicitHeight: 40
-            color: Qt.alpha(root.surface, 0.5)
+            implicitHeight: taskbar.implicitHeight
+            color: "transparent"
             WlrLayershell.namespace: "archsetup-panel"
-            Row {
-                id: barCenter
-                anchors.centerIn: parent
-                spacing: 6
-                Rectangle {
-                    visible: specialWorkspaceButton.windowCount > 0
-                    width: specialWorkspaceButton.implicitWidth + 12; height: 32; radius: 16; color: root.barSurface
-                    Chip {
-                        id: specialWorkspaceButton
-                        barStyle: true
-                        anchors.centerIn: parent
-                        readonly property var workspaceData: Hyprland.workspaces.values.find(workspace => workspace.name === "special:scratch") || null
-                        readonly property int windowCount: workspaceData?.toplevels.values.length || 0
-                        selected: Hyprland.monitorFor(panel.screen)?.lastIpcObject.specialWorkspace?.name === "special:scratch"
-                        implicitWidth: Math.max(26, contentItem.implicitWidth + 10); implicitHeight: 26
-                        text: "◇"
-                        Accessible.name: "Special workspace, " + windowCount + (windowCount === 1 ? " window open" : " windows open")
-                        ToolTip.visible: hovered
-                        ToolTip.text: "Special workspace · " + windowCount + (windowCount === 1 ? " window" : " windows")
-                        ToolTip.delay: 500
-                        onClicked: Hyprland.dispatch("hl.dsp.workspace.toggle_special(\"scratch\")")
-                    }
-                }
-                Rectangle {
-                    width: workspaceRow.implicitWidth + 12; height: 32; radius: 16; color: root.barSurface
-                    Row {
-                        id: workspaceRow
-                        readonly property int workspaceCount: panel.width > 1100 ? 10 : 5
-                        readonly property int firstWorkspace: root.workspaceStart(Hyprland.monitorFor(panel.screen)?.activeWorkspace?.id, workspaceCount)
-                        anchors.centerIn: parent
-                        spacing: 2
-                        Repeater {
-                            model: workspaceRow.workspaceCount
-                            Chip {
-                                id: workspaceButton
-                                barStyle: true
-                                required property int index
-                                readonly property int workspaceId: workspaceRow.firstWorkspace + index
-                                readonly property var workspaceData: Hyprland.workspaces.values.find(workspace => workspace.id === workspaceId) || null
-                                readonly property int windowCount: workspaceData?.toplevels.values.length || 0
-                                implicitWidth: Math.max(26, contentItem.implicitWidth + 10); implicitHeight: 26
-                                text: String(workspaceId)
-                                Accessible.name: "Workspace " + workspaceId + (windowCount ? ", " + windowCount + (windowCount === 1 ? " window open" : " windows open") : ", empty")
-                                selected: Hyprland.monitorFor(panel.screen)?.activeWorkspace?.id === workspaceId
-                                onClicked: root.workspace(workspaceId)
-                                Rectangle {
-                                    visible: workspaceButton.windowCount > 0
-                                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }
-                                    width: 4; height: 4; radius: 2
-                                    color: workspaceButton.selected ? workspaceButton.selectedTextColor : root.accent
-                                }
-                            }
-                        }
-                    }
-                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.toggle("overview") }
-                }
-                Rectangle {
-                    width: timeRow.implicitWidth + 12; height: 32; radius: 16; color: root.barSurface
-                    RowLayout {
-                        id: timeRow
-                        anchors.centerIn: parent
-                        spacing: 4
-                        Chip {
-                            barStyle: true
-                            implicitWidth: Math.max(26, contentItem.implicitWidth + 10); implicitHeight: 26
-                            text: (desktopTime.snapshot.time || Qt.formatDateTime(clock.date, "HH:mm")) + (panel.width > 1100 ? " · " + (desktopTime.snapshot.shortDate || Qt.formatDateTime(clock.date, "d MMM")) : "")
-                            selected: root.timeCenterOpen && root.timeCenterScreen === panel.screen.name
-                            Accessible.name: "Calendar and time tools"
-                            onClicked: {
-                                root.controlCenterOpen = false;
-                                root.timeCenterScreen = panel.screen.name;
-                                root.timeCenterOpen = !root.timeCenterOpen;
-                                if (root.timeCenterOpen) timeCenter.forceActiveFocus();
-                            }
-                        }
-                    }
-                }
+            Connections {
+                target: root
+                function onBarBottomChanged() { taskbar.tooltipTarget = null; }
             }
-            BatteryIndicator {
-                objectName: "desktop-battery"
-                anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
-                present: UPower.displayDevice.ready && UPower.displayDevice.isPresent && UPower.displayDevice.isLaptopBattery
-                charging: UPower.displayDevice.state === UPowerDeviceState.Charging
-                pluggedIn: !UPower.onBattery
-                fullyCharged: UPower.displayDevice.state === UPowerDeviceState.FullyCharged
-                percentage: UPower.displayDevice.percentage * 100
-                uiFont: root.uiFont
-                surface: root.barSurface; textColor: root.ink; accent: root.accent; accentText: "#000000"
-            }
-            RowLayout {
-                anchors { right: parent.right; top: parent.top; bottom: parent.bottom; rightMargin: 12 }
-                spacing: 4
-                Repeater {
-                    model: panel.screen === Quickshell.screens[0] ? SystemTray.items : null
-                    delegate: Chip {
-                        barStyle: true
-                        id: trayButton
-                        required property var modelData
-                        implicitWidth: 30
-                        implicitHeight: 32
-                        Image { anchors.centerIn: parent; width: 18; height: 18; source: trayButton.modelData.icon }
-                        Accessible.name: modelData.title
-                        onClicked: modelData.onlyMenu ? modelData.display(panel, x, y) : modelData.activate()
-                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: trayButton.modelData.display(panel, trayButton.x, trayButton.y) }
-                    }
+
+            Taskbar {
+                id: taskbar
+                anchors.fill: parent
+                readonly property var monitor: Hyprland.monitorFor(panel.screen)
+                theme: root
+                reducedMotion: root.preferences.reducedMotion === true
+                workspaces: Hyprland.workspaces.values
+                activeWorkspace: monitor?.activeWorkspace?.id || 1
+                scratchWindows: workspaces.find(workspace => workspace.name === "special:scratch")?.toplevels.values.length || 0
+                scratchActive: monitor?.lastIpcObject.specialWorkspace?.name === "special:scratch"
+                time: desktopTime.snapshot.time || Qt.formatDateTime(clock.date, "HH:mm")
+                shortDate: desktopTime.snapshot.shortDate || Qt.formatDateTime(clock.date, "d MMM")
+                date: desktopTime.snapshot.date || Qt.formatDateTime(clock.date, "dddd, d MMMM")
+                timeOpen: root.timeCenterOpen && root.timeCenterScreen === panel.screen.name
+                controlsOpen: root.controlCenterOpen && root.controlCenterScreen === panel.screen.name
+                notificationCount: notificationSource.notifications.length
+                trayItems: panel.screen === Quickshell.screens[0] ? SystemTray.items : null
+
+                batteryContent: BatteryIndicator {
+                    id: barBattery
+                    objectName: "desktop-battery"
+                    readonly property string tooltipLabel: Accessible.name
+                    barStyle: true
+                    compact: taskbar.width < 700
+                    showIcon: !taskbar.compact
+                    present: UPower.displayDevice.ready && UPower.displayDevice.isPresent && UPower.displayDevice.isLaptopBattery
+                    charging: UPower.displayDevice.state === UPowerDeviceState.Charging
+                    pluggedIn: !UPower.onBattery
+                    fullyCharged: UPower.displayDevice.state === UPowerDeviceState.FullyCharged
+                    percentage: UPower.displayDevice.percentage * 100
+                    uiFont: root.uiFont
+                    surface: taskbar.groupColor
+                    textColor: root.ink
+                    accent: root.accent
+                    accentText: root.accentText
+                    HoverHandler { onHoveredChanged: taskbar.updateTooltip(barBattery, hovered) }
                 }
+
+                onWorkspaceRequested: workspace => root.workspace(workspace)
+                onScratchRequested: Hyprland.dispatch("hl.dsp.workspace.toggle_special(\"scratch\")")
+                onOverviewRequested: root.toggle("overview")
+                onTimeRequested: {
+                    root.controlCenterOpen = false;
+                    root.timeCenterScreen = panel.screen.name;
+                    root.timeCenterOpen = !root.timeCenterOpen;
+                    if (root.timeCenterOpen) timeCenter.forceActiveFocus();
+                }
+                onControlsRequested: root.toggleControlCenter(panel.screen.name)
+                onTrayMenuRequested: (item, position) => item.display(panel, position.x, position.y)
+            }
+
+            PopupWindow {
+                color: "transparent"
+                anchor.window: panel
+                anchor.rect.x: {
+                    const target = taskbar.tooltipTarget;
+                    return target ? Math.round(target.mapToItem(taskbar, target.width / 2, 0).x) : 0;
+                }
+                anchor.rect.y: root.barBottom ? -4 : panel.height + 3
+                anchor.rect.width: 1
+                anchor.rect.height: 1
+                anchor.edges: root.barBottom ? Edges.Top : Edges.Bottom
+                anchor.gravity: root.barBottom ? Edges.Top : Edges.Bottom
+                anchor.adjustment: PopupAdjustment.SlideX
+                visible: panel.visible && taskbar.tooltipText !== "" && root.page === ""
+                    && !root.controlCenterOpen && !root.timeCenterOpen && !root.configurationOpen
+                implicitWidth: Math.max(1, Math.min(panel.width - 12, Math.ceil(tooltipMetrics.advanceWidth) + 22))
+                implicitHeight: 28
+                TextMetrics { id: tooltipMetrics; text: tooltipText.text; font: tooltipText.font }
                 Rectangle {
-                    implicitWidth: controlCenterButton.implicitWidth + 12; implicitHeight: 32; radius: 16; color: root.barSurface
-                    Layout.alignment: Qt.AlignVCenter
-                    Chip {
-                        barStyle: true
-                        id: controlCenterButton
-                        anchors.centerIn: parent
-                        implicitWidth: 44; implicitHeight: 26
-                        selected: root.controlCenterOpen && root.controlCenterScreen === panel.screen.name
-                        Accessible.name: "Control center" + (notificationSource.notifications.length ? ", " + notificationSource.notifications.length + " notifications" : "")
-                        onClicked: root.toggleControlCenter(panel.screen.name)
-                        SessionIcon { anchors.centerIn: parent; name: "controls"; width: 20; height: 20; color: controlCenterButton.selected ? controlCenterButton.selectedTextColor : root.ink }
-                        Rectangle { visible: notificationSource.notifications.length > 0; anchors { right: parent.right; top: parent.top; margins: 4 } width: 6; height: 6; radius: 3; color: controlCenterButton.selected ? controlCenterButton.selectedTextColor : root.accent }
+                    anchors.fill: parent
+                    radius: 8
+                    color: taskbar.groupColor
+                    border.width: 1
+                    border.color: taskbar.lineColor
+                    Text {
+                        id: tooltipText
+                        anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                        text: taskbar.tooltipText
+                        textFormat: Text.PlainText
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        color: root.ink
+                        font.family: root.uiFont
+                        font.pixelSize: 12
                     }
                 }
             }

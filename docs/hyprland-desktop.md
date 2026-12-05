@@ -389,12 +389,12 @@ copies a selected region. Super+W launches the configured browser without passin
 URL. Moving a window to another workspace also switches to that workspace and
 keeps the window focused. This applies to numbered/keypad, relative and scratch
 workspace shortcuts, including the Super+Alt variants. Workspace buttons focus
-workspaces and follow the active workspace's range: 1–10, 11–20, 21–30, and so on.
-The taskbar shows groups of five on narrow screens and tracks each monitor
-independently. Button labels and highlights update when switching to
-higher-numbered workspaces.
-The taskbar groups workspaces and clock in the center, with the tray,
-single control-center button on the right. Battery status appears on the left on laptops.
+workspaces and follow the active workspace's range on each monitor. Wide displays
+show ten numbered buttons. Narrower displays show fewer buttons and shorten the
+clock and battery labels. Right-click the workspace group to open the overview.
+The taskbar groups workspaces and clock in the center, with the tray and Control
+Center button on the right. Scroll over the tray to reach icons that exceed the
+available width. Battery status appears on the left on laptops.
 The overview groups open windows by workspace across monitors and hides empty
 workspaces. Click a workspace heading to switch to it. Click a window or use
 the arrow keys and Enter to activate it. Click a window's × button or press

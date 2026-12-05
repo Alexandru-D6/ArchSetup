@@ -11,6 +11,9 @@ Rectangle {
     property bool fullyCharged: false
     property real percentage: NaN
     property bool interactive: false
+    property bool barStyle: false
+    property bool compact: false
+    property bool showIcon: true
     property string uiFont: "DejaVu Sans"
     property int fontSize: 13
     property color surface: "#35242c"
@@ -20,16 +23,17 @@ Rectangle {
     readonly property bool valid: present && Number.isFinite(percentage) && percentage >= 0 && percentage <= 100
     readonly property bool externalPower: charging || pluggedIn
     readonly property string stateLabel: charging ? "Charging" : pluggedIn ? (fullyCharged || percentage >= 100 ? "Charged" : "Plugged in") : "Battery"
-    readonly property string label: (externalPower ? stateLabel + " · " : "") + Math.round(percentage) + "%"
-    readonly property color labelColor: externalPower ? accentText : textColor
+    readonly property string label: (externalPower && !compact ? stateLabel + " · " : "") + Math.round(percentage) + "%"
+    readonly property color labelColor: externalPower && !barStyle ? accentText : textColor
+    readonly property int horizontalInset: barStyle ? (compact ? 7 : 9) : 12
     signal clicked()
     visible: valid
-    implicitWidth: Math.ceil(caption.implicitWidth) + 24 + (externalPower ? 20 : 0)
-    implicitHeight: Math.max(30, Math.ceil(caption.implicitHeight) + 12)
-    radius: height / 2
-    color: externalPower ? accent : surface
-    border.width: activeFocus ? 2 : 0
-    border.color: labelColor
+    implicitWidth: Math.ceil(caption.implicitWidth) + 2 * horizontalInset + (showIcon && (externalPower || barStyle) ? 20 : 0)
+    implicitHeight: barStyle ? 32 : Math.max(30, Math.ceil(caption.implicitHeight) + 12)
+    radius: barStyle ? 11 : height / 2
+    color: externalPower ? (barStyle ? Qt.tint(surface, Qt.alpha(accent, 0.14)) : accent) : surface
+    border.width: activeFocus ? 2 : barStyle ? 1 : 0
+    border.color: activeFocus ? labelColor : externalPower ? Qt.alpha(accent, 0.50) : Qt.alpha(textColor, 0.27)
     activeFocusOnTab: interactive
     Accessible.role: interactive ? Accessible.Button : Accessible.StaticText
     Accessible.name: stateLabel + " " + Math.round(percentage) + "%"
@@ -39,16 +43,44 @@ Rectangle {
     TapHandler { enabled: indicator.interactive; onTapped: indicator.clicked() }
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
+        anchors.leftMargin: indicator.horizontalInset
+        anchors.rightMargin: indicator.horizontalInset
         spacing: 6
+        Item {
+            visible: indicator.showIcon && indicator.barStyle && !indicator.externalPower
+            Layout.preferredWidth: 14
+            Layout.preferredHeight: 10
+            Rectangle {
+                width: 12
+                height: parent.height
+                radius: 2
+                color: "transparent"
+                border.color: indicator.textColor
+                Rectangle {
+                    x: 2
+                    y: 2
+                    width: Math.round(Math.max(0, Math.min(1, indicator.percentage / 100)) * 8)
+                    height: 6
+                    radius: 1
+                    color: indicator.accent
+                }
+            }
+            Rectangle {
+                x: 12
+                y: 3
+                width: 2
+                height: 4
+                radius: 1
+                color: indicator.textColor
+            }
+        }
         Shape {
             objectName: "battery-power-icon"
-            visible: indicator.externalPower
+            visible: indicator.showIcon && indicator.externalPower
             Layout.preferredWidth: 14
             Layout.preferredHeight: 18
             ShapePath {
-                fillColor: indicator.labelColor
+                fillColor: indicator.barStyle ? indicator.accent : indicator.labelColor
                 strokeWidth: -1
                 startX: 8; startY: 0
                 PathLine { x: 1; y: 10 }
@@ -68,7 +100,7 @@ Rectangle {
             color: indicator.labelColor
             font.family: indicator.uiFont
             font.pixelSize: indicator.fontSize
-            font.weight: indicator.externalPower ? Font.DemiBold : Font.Normal
+            font.weight: indicator.barStyle || indicator.externalPower ? Font.DemiBold : Font.Normal
             elide: Text.ElideRight
         }
     }
