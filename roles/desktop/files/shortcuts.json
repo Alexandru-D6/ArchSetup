@@ -66,13 +66,6 @@
     "category": "Utilities"
   },
   {
-    "key": "SUPER + SHIFT + Escape",
-    "action": "session",
-    "description": "Session menu",
-    "category": "Utilities",
-    "dont_inhibit": true
-  },
-  {
     "key": "Print",
     "action": "screenshot",
     "description": "Region screenshot",
@@ -1333,18 +1326,5 @@
     "category": "Session",
     "action": "session",
     "dont_inhibit": true
-  },
-  {
-    "key": "SUPER + SHIFT + L",
-    "description": "Suspend",
-    "category": "Session",
-    "locked": true,
-    "dispatcher": "hl.dsp.exec_cmd(\"systemctl suspend\")"
-  },
-  {
-    "key": "CTRL + SHIFT + ALT + SUPER + Delete",
-    "description": "Shutdown",
-    "category": "Session",
-    "action": "poweroff"
   }
 ]
