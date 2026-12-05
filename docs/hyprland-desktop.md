@@ -6,6 +6,8 @@ window previews, quick settings, notification history, Fuzzel, clipboard history
 screenshots, Greetd, an animated Quickshell lock screen and a Hyprlock fallback. No upstream AI source or provider integration is
 included. The source reference is recorded in `desktop-source.json`.
 
+For visual and interaction patterns across the shell and managed app themes,
+see the [desktop style guide](desktop-style.md).
 See [validation results and remaining hardware checks](desktop-validation.md).
 The VM suspend/resume check did not pass: the display remained black after wake.
 Validate that path on the target machine before relying on this as its daily session.

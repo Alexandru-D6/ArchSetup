@@ -10,6 +10,8 @@ Hyprlock uses a centered scalloped clock and
 a bottom password toolbar. Desktop animations are disabled by default. The custom desktop shell has no AI
 integrations.
 
+For new desktop UI and managed app themes, see the [desktop style guide](docs/desktop-style.md).
+
 ## Install the desktop after cloning
 
 Use **check → install → verify** with the same desktop profile for all three
