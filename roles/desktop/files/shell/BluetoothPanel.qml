@@ -154,15 +154,19 @@ ColumnLayout {
         delegate: Button {
             id: deviceButton
             required property var modelData
+            readonly property bool chosen: bluetooth.selectedId === modelData.id
             objectName: "bluetooth-device-" + modelData.address
-            Layout.fillWidth: true; implicitHeight: 62; padding: 12
+            Layout.fillWidth: true; implicitHeight: 56; padding: 10
             enabled: bluetooth.ready && !bluetooth.busy
+            hoverEnabled: true
             Accessible.name: modelData.name + (modelData.connected ? ", connected" : modelData.paired ? ", paired" : ", available")
             onClicked: bluetooth.selectedId = modelData.id
             background: Rectangle {
-                radius: 14; color: bluetooth.theme.raised
-                border.width: deviceButton.hovered || deviceButton.activeFocus || bluetooth.selectedId === deviceButton.modelData.id ? 2 : 0
-                border.color: bluetooth.theme.accent
+                radius: 13
+                color: deviceButton.chosen ? Qt.tint(bluetooth.theme.raised, Qt.alpha(bluetooth.theme.accent, 0.14))
+                    : deviceButton.hovered ? bluetooth.theme.raised : bluetooth.theme.insetColor
+                border.width: deviceButton.visualFocus ? 2 : 1
+                border.color: deviceButton.visualFocus || deviceButton.chosen ? bluetooth.theme.accent : bluetooth.theme.lineColor
             }
             contentItem: RowLayout {
                 SessionIcon { name: "bluetooth"; color: bluetooth.theme.textColor; implicitWidth: 20; implicitHeight: 20 }
@@ -170,13 +174,13 @@ ColumnLayout {
                     Layout.fillWidth: true; spacing: 4
                     Text {
                         text: deviceButton.modelData.name; textFormat: Text.PlainText; elide: Text.ElideRight
-                        Layout.fillWidth: true; font.family: bluetooth.theme.uiFont; font.pixelSize: 13; color: bluetooth.theme.textColor
+                        Layout.fillWidth: true; font.family: bluetooth.theme.uiFont; font.pixelSize: 13; font.weight: Font.DemiBold; color: bluetooth.theme.textColor
                     }
                     Text {
                         text: (deviceButton.modelData.connected ? "Connected" : deviceButton.modelData.paired ? "Paired" : "Available")
                             + (deviceButton.modelData.battery >= 0 ? " · " + deviceButton.modelData.battery + "% battery" : "")
                         Layout.fillWidth: true; elide: Text.ElideRight
-                        font.family: bluetooth.theme.uiFont; font.pixelSize: 11; color: bluetooth.theme.textColor; opacity: 0.7
+                        font.family: bluetooth.theme.uiFont; font.pixelSize: 11; color: bluetooth.theme.muted
                     }
                 }
             }

@@ -66,7 +66,7 @@ ShellRoot {
     property color ink: palette.ink || (light ? "#3d2c32" : "#f9e2e8")
     property color muted: palette.muted || (light ? "#6f535e" : "#d7b9c4")
     property color accent: palette.accent || (light ? "#bd0056" : "#ffb1c8")
-    property color onAccent: palette.onAccent || (light ? "#ffffff" : "#56122e")
+    readonly property color accentText: root.palette.onAccent || (root.light ? "#ffffff" : "#56122e")
     readonly property color barSurface: Qt.tint(raised, Qt.alpha(accent, 0.12))
     Component.onCompleted: {
         // Load the initial theme before Quickshell creates the bar's windows.
@@ -332,7 +332,7 @@ ShellRoot {
         property color idleColor: barStyle ? root.barSurface : "transparent"
         property color hoverColor: barStyle ? Qt.tint(root.barSurface, Qt.alpha(root.accent, 0.18)) : root.raised
         property color selectedHoverColor: root.accent
-        property color selectedTextColor: barStyle ? "#000000" : root.onAccent
+        property color selectedTextColor: barStyle ? "#000000" : root.accentText
         padding: 0
         implicitHeight: 30
         implicitWidth: Math.max(34, contentItem.implicitWidth + 22)
@@ -582,15 +582,16 @@ ShellRoot {
         onVisibleChanged: if (visible) Qt.callLater(() => controlCenter.forceActiveFocus())
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: root.controlCenterOpen = false }
         Rectangle {
-            anchors { right: parent.right; top: parent.top; bottom: parent.bottom; rightMargin: 8; topMargin: root.barVisible && !root.barBottom ? 48 : 8; bottomMargin: root.barVisible && root.barBottom ? 48 : 8 }
-            width: Math.min(420, parent.width - 16)
+            anchors { right: parent.right; top: parent.top; bottom: parent.bottom; rightMargin: 12; topMargin: root.barVisible && !root.barBottom ? 52 : 12; bottomMargin: root.barVisible && root.barBottom ? 52 : 12 }
+            width: Math.max(0, Math.min(controlCenter.implicitWidth, parent.width - 24))
             color: "transparent"
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
             ControlCenter {
                 id: controlCenter
                 anchors.fill: parent
-                surface: root.surface; raised: root.raised; textColor: root.ink
-                accent: root.accent; accentText: root.onAccent; uiFont: root.uiFont
+                surface: root.surface; raised: root.raised; textColor: root.ink; muted: root.muted
+                accent: root.accent; accentText: root.accentText; uiFont: root.uiFont
+                reducedMotion: root.preferences.reducedMotion === true
                 snapshot: Object.assign({}, controls.snapshot, bluetooth.snapshot, vpn.snapshot); busy: controls.busy; error: controls.error || bluetooth.error || vpn.error; nightEnabled: controls.nightEnabled
                 busyAction: controls.busyAction
                 bluetoothReady: bluetooth.ready; bluetoothBusy: bluetooth.busy; bluetoothError: bluetooth.error
@@ -682,7 +683,7 @@ ShellRoot {
                 id: timeCenter
                 anchors.fill: parent
                 surface: root.surface; raised: root.raised; textColor: root.ink
-                accent: root.accent; accentText: root.onAccent; uiFont: root.uiFont
+                accent: root.accent; accentText: root.accentText; uiFont: root.uiFont
                 reducedMotion: root.preferences.reducedMotion === true
                 timezoneTimes: worldClockSource.times
                 timezoneError: worldClockSource.error
@@ -749,7 +750,7 @@ ShellRoot {
             raised: root.raised
             textColor: root.ink
             accent: root.accent
-            accentText: root.onAccent
+            accentText: root.accentText
             onClosed: root.configurationOpen = false
         }
     }
@@ -905,7 +906,7 @@ ShellRoot {
             light: root.light
             tileColor: root.palette.primaryContainer || root.raised
             selectionColor: root.accent
-            selectedTextColor: root.onAccent
+            selectedTextColor: root.accentText
             labelColor: root.raised
             labelTextColor: root.ink
             reducedMotion: root.preferences.reducedMotion === true

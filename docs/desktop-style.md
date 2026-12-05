@@ -42,7 +42,7 @@ names and controls.
 | --- | --- | --- |
 | Centered palette | Align horizontally near the upper center. Use a 22 px radius, a 1 px outline and a lightly accent-tinted gradient. Spotlight caps width at 660 px. The emoji picker uses 570 × 432 px. Both fit within a 12 px viewport margin. | [PaletteBackground.qml](../roles/desktop/files/shell/PaletteBackground.qml) · [Placement in shell.qml](../roles/desktop/files/shell/shell.qml) |
 | Taskbar popup | Place the card beside the bar and respect top or bottom placement. The calendar uses a 20 px radius and a more opaque tinted surface for reading. Its card caps at 344 × 600 px. | [TimePopupSurface.qml](../roles/desktop/files/shell/TimePopupSurface.qml) · [TimeCenter.qml](../roles/desktop/files/shell/TimeCenter.qml) |
-| Side panel | Anchor to the screen edge and clear the taskbar. The control center uses a solid surface, 26 px radius and 18 px content inset. | [ControlCenter.qml](../roles/desktop/files/shell/ControlCenter.qml) |
+| Side panel | Anchor to the screen edge with a 12 px margin and clear the taskbar. The control center uses an opaque, lightly tinted surface with a 26 px radius. Content insets are 18 px and reduce to 12 px on narrow screens. | [ControlCenter.qml](../roles/desktop/files/shell/ControlCenter.qml) |
 | Settings window | Use a solid frame, 24 px radius and an adaptive 16–24 px content inset. Keep navigation, form content and actions in stable positions as the window resizes. | [CenteredWindowFrame.qml](../roles/desktop/files/shell/CenteredWindowFrame.qml) · [ConfigurationWindow.qml](../roles/desktop/files/shell/ConfigurationWindow.qml) |
 | Taskbar and client windows | The shell groups controls in 32 px-high pills within a 40 px bar. Hyprland uses 18 px client corners, a 1 px border and 4 px inner and 5 px outer gaps. | [Shell taskbar](../roles/desktop/files/shell/shell.qml) · [Hyprland template](../roles/desktop/templates/hyprland.lua.j2) |
 
@@ -60,8 +60,8 @@ solid settings window.
 
 - Reuse `SettingsButton` for form actions, `QuickTile` for stateful quick
   settings and `NotificationCard` for notification content. Use a raised fill
-  for hover, a tinted accent for the current result and a solid accent for a
-  primary action or active tile.
+  for hover, a tinted accent for the current result or active tile, and a solid
+  accent for primary actions and active tile icons.
   [SettingsButton.qml](../roles/desktop/files/shell/SettingsButton.qml) · [QuickTile.qml](../roles/desktop/files/shell/QuickTile.qml) · [NotificationCard.qml](../roles/desktop/files/shell/NotificationCard.qml)
 - Prioritize labels that help someone navigate or act. Give icon-only buttons
   an accessible name and a tooltip where the icon needs a label. Keep disabled,

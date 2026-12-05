@@ -8,9 +8,11 @@ FocusScope {
     property color surface: "#fff8f9"
     property color raised: "#ffe7eb"
     property color textColor: "#3d2c32"
+    property color muted: Qt.tint(textColor, Qt.alpha(surface, 0.24))
     property color accent: "#bd0056"
     property color accentText: "white"
     property string uiFont: "DejaVu Sans"
+    property bool reducedMotion: false
     property var snapshot: ({})
     property bool busy: false
     property string busyAction: ""
@@ -33,6 +35,11 @@ FocusScope {
     readonly property string vpnProviderName: snapshot.vpnProviderName || "Proton VPN"
     readonly property var output: (snapshot.outputs || []).find(device => device.id === snapshot.output)
     readonly property var input: (snapshot.inputs || []).find(device => device.id === snapshot.input)
+    readonly property bool showingDetails: wifiDetails || bluetoothDetails || vpnDetails
+    readonly property int inset: width < 360 ? 12 : 18
+    readonly property int sectionGap: 12
+    readonly property color insetColor: Qt.tint(surface, Qt.alpha(raised, 0.52))
+    readonly property color lineColor: Qt.alpha(textColor, 0.16)
     signal closed()
     signal settingsRequested()
     signal powerRequested()
@@ -73,41 +80,113 @@ FocusScope {
     component IconButton: Button {
         id: button
         required property string symbol
-        implicitWidth: 38; implicitHeight: 38
-        background: Rectangle { radius: 19; color: button.hovered || button.visualFocus ? center.accent : center.raised }
-        contentItem: SessionIcon { name: button.symbol; implicitWidth: 20; implicitHeight: 20; color: button.hovered || button.visualFocus ? center.accentText : center.textColor }
+        property bool selected: false
+        implicitWidth: 32
+        implicitHeight: 32
+        padding: 6
+        hoverEnabled: true
+        opacity: enabled ? 1 : 0.58
+        background: Rectangle {
+            radius: 9
+            color: button.selected ? center.accent
+                : button.hovered || button.down ? center.raised : "transparent"
+            border.width: button.visualFocus ? 2 : 0
+            border.color: button.selected ? center.accentText : center.accent
+        }
+        contentItem: SessionIcon {
+            name: button.symbol
+            implicitWidth: 20
+            implicitHeight: 20
+            color: button.selected ? center.accentText : center.textColor
+        }
         ToolTip.visible: hovered
         ToolTip.text: Accessible.name
+        ToolTip.delay: 500
     }
-    Rectangle { anchors.fill: parent; radius: 26; color: center.surface; border.width: 1; border.color: Qt.alpha(center.accent, 0.18) }
-    ColumnLayout {
-        anchors.fill: parent; anchors.margins: 18; spacing: 16
-        // 1. Session header.
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-            ColumnLayout {
-                Layout.fillWidth: true; spacing: 5
-                Text { text: "Control center"; font.family: center.uiFont; font.pixelSize: 19; font.weight: Font.DemiBold; color: center.textColor; Layout.fillWidth: true; elide: Text.ElideRight }
-                Text { objectName: "uptime"; text: center.uptime(center.snapshot.uptime); font.family: center.uiFont; font.pixelSize: 12; color: center.textColor; opacity: 0.65 }
-            }
-            IconButton { objectName: "settings"; symbol: "settings"; Accessible.name: "Settings"; onClicked: center.settingsRequested() }
-            IconButton { objectName: "power"; symbol: "poweroff"; Accessible.name: "Power and session"; onClicked: center.powerRequested() }
-            IconButton { objectName: "close"; symbol: "close"; Accessible.name: "Close control center"; onClicked: center.closed() }
+
+    component PanelScrollBar: ScrollBar {
+        id: bar
+        implicitWidth: 7
+        padding: 1
+        contentItem: Rectangle {
+            implicitWidth: 5
+            implicitHeight: 28
+            radius: width / 2
+            color: Qt.alpha(center.textColor, 0.42)
+            opacity: bar.active ? 1 : 0
         }
-        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: center.raised }
-        // 2. Quick actions. Scroll independently on smaller displays.
+    }
+
+    component AudioDevicePicker: SettingsComboBox {
+        id: picker
+        theme: center
+        Layout.fillWidth: true
+        implicitHeight: 34
+        rightPadding: indicator.width + 16
+        indicator: SessionIcon {
+            x: picker.width - width - 9
+            y: (picker.height - height) / 2
+            width: 18
+            height: 18
+            name: "chevron"
+            rotation: 90
+            color: picker.activeFocus ? center.accent : center.muted
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        radius: 26
+        border.width: 1
+        border.color: Qt.alpha(center.textColor, 0.27)
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.tint(center.surface, Qt.alpha(center.accent, 0.055)) }
+            GradientStop { position: 0.5; color: center.surface }
+            GradientStop { position: 1; color: center.surface }
+        }
+    }
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: center.inset
+        spacing: center.sectionGap
+
+        RowLayout {
+            id: sessionHeader
+            Layout.fillWidth: true
+            spacing: 8
+            ColumnLayout {
+                Layout.fillWidth: true; spacing: 2
+                Text { text: "Control center"; font.family: center.uiFont; font.pixelSize: 19; font.weight: Font.DemiBold; color: center.textColor; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text { objectName: "uptime"; text: center.uptime(center.snapshot.uptime); font.family: center.uiFont; font.pixelSize: 12; color: center.muted; Layout.fillWidth: true; elide: Text.ElideRight }
+            }
+            Pane {
+                padding: 3
+                background: Rectangle { radius: 12; color: center.insetColor; border.width: 1; border.color: center.lineColor }
+                contentItem: RowLayout {
+                    spacing: 1
+                    IconButton { objectName: "settings"; symbol: "settings"; Accessible.name: "Settings"; onClicked: center.settingsRequested() }
+                    IconButton { objectName: "power"; symbol: "poweroff"; Accessible.name: "Power and session"; onClicked: center.powerRequested() }
+                    IconButton { objectName: "close"; symbol: "close"; Accessible.name: "Close control center"; onClicked: center.closed() }
+                }
+            }
+        }
+
         ScrollView {
             id: actionScroll
+            objectName: "quick-settings-scroll"
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(actions.implicitHeight, Math.max(160, center.height * 0.52))
+            Layout.preferredHeight: Math.min(actions.implicitHeight, Math.max(0,
+                center.height - 2 * center.inset - 3 * center.sectionGap - sessionHeader.implicitHeight
+                - notificationHeader.implicitHeight - Math.max(68, center.height * 0.24)))
             contentWidth: availableWidth
             clip: true
+            // Constrain the transformed tile icons to the scroll viewport.
+            layer.enabled: contentHeight > availableHeight
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical: PanelScrollBar {}
             ColumnLayout {
                 id: actions
-                width: parent.width
-                spacing: 12
+                width: actionScroll.availableWidth
                 WifiPanel {
                     objectName: "wifi-panel"; theme: center; Layout.fillWidth: true; visible: center.wifiDetails
                     snapshot: center.snapshot; busy: center.busy; busyAction: center.busyAction; error: center.error
@@ -135,9 +214,15 @@ FocusScope {
                     onRefreshRequested: center.vpnRefreshRequested()
                 }
                 ColumnLayout {
-                    Layout.fillWidth: true; visible: !center.wifiDetails && !center.bluetoothDetails && !center.vpnDetails; spacing: 12
+                    Layout.fillWidth: true
+                    visible: !center.showingDetails
+                    spacing: 10
                     GridLayout {
-                        Layout.fillWidth: true; columns: 2; rowSpacing: 8; columnSpacing: 8
+                        Layout.fillWidth: true
+                        columns: center.width < 340 ? 1 : 2
+                        uniformCellWidths: true
+                        rowSpacing: 8
+                        columnSpacing: 8
                         QuickTile {
                             objectName: "wifi"; theme: center; symbol: "wifi"; text: "Wi-Fi"; Layout.fillWidth: true
                             selected: center.snapshot.wifiEnabled === true && available
@@ -184,83 +269,179 @@ FocusScope {
                         }
                         QuickTile {
                             objectName: "color"; theme: center; symbol: "color"; text: "Color picker"; Layout.fillWidth: true
-                            subtitle: "Pick and copy"
                             onClicked: center.launchRequested("color")
                         }
                     }
-                    RowLayout {
+                    Pane {
                         Layout.fillWidth: true
-                        IconButton {
-                            objectName: "audio-mute"; symbol: center.output?.muted ? "muted" : "volume"
-                            enabled: !!center.output && !center.busy; Accessible.name: center.output?.muted ? "Unmute audio" : "Mute audio"
-                            onClicked: center.controlRequested("mute", !center.output.muted)
+                        padding: 9
+                        background: Rectangle {
+                            radius: 14
+                            color: center.insetColor
+                            border.width: 1
+                            border.color: center.lineColor
                         }
-                        Slider {
-                            id: volume
-                            objectName: "volume"; Layout.fillWidth: true; from: 0; to: 100; stepSize: 1
-                            enabled: !!center.output && !center.busy
-                            value: center.output?.volume || 0
-                            Accessible.name: "Volume"
-                            palette.highlight: center.accent; palette.button: center.accent; palette.dark: center.raised
-                            background: Rectangle {
-                                x: volume.leftPadding; y: volume.topPadding + volume.availableHeight / 2 - height / 2
-                                width: volume.availableWidth; height: 6; radius: 3; color: center.raised
-                                Rectangle { width: volume.visualPosition * parent.width; height: parent.height; radius: 3; color: center.accent }
+                        contentItem: ColumnLayout {
+                            spacing: 7
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                IconButton {
+                                    objectName: "audio-mute"
+                                    symbol: center.output?.muted ? "muted" : "volume"
+                                    selected: center.output?.muted === true
+                                    enabled: !!center.output && !center.busy
+                                    Accessible.name: center.output?.muted ? "Unmute audio" : "Mute audio"
+                                    onClicked: center.controlRequested("mute", !center.output.muted)
+                                }
+                                Slider {
+                                    id: volume
+                                    objectName: "volume"
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 32
+                                    from: 0
+                                    to: 100
+                                    stepSize: 1
+                                    enabled: !!center.output && !center.busy
+                                    value: center.output?.volume || 0
+                                    opacity: enabled ? 1 : 0.55
+                                    Accessible.name: "Volume"
+                                    background: Rectangle {
+                                        x: volume.leftPadding
+                                        y: volume.topPadding + (volume.availableHeight - height) / 2
+                                        width: volume.availableWidth
+                                        height: 7
+                                        radius: height / 2
+                                        color: Qt.tint(center.raised, center.lineColor)
+                                        Rectangle {
+                                            width: volume.visualPosition * parent.width
+                                            height: parent.height
+                                            radius: parent.radius
+                                            color: center.accent
+                                        }
+                                    }
+                                    handle: Rectangle {
+                                        x: volume.leftPadding + volume.visualPosition * (volume.availableWidth - width)
+                                        y: volume.topPadding + (volume.availableHeight - height) / 2
+                                        width: 16
+                                        height: 16
+                                        radius: width / 2
+                                        color: center.accent
+                                        border.width: volume.visualFocus ? 2 : 1
+                                        border.color: volume.visualFocus ? center.textColor : center.accentText
+                                    }
+                                    // Commit once on release; keyboard changes are immediate.
+                                    onMoved: if (!pressed) center.controlRequested("volume", value)
+                                    onPressedChanged: if (!pressed) center.controlRequested("volume", value)
+                                }
+                                Text {
+                                    Layout.preferredWidth: 38
+                                    text: center.output ? Math.round(volume.value) + "%" : "—"
+                                    font.family: center.uiFont
+                                    font.pixelSize: 12
+                                    color: center.muted
+                                    horizontalAlignment: Text.AlignRight
+                                }
                             }
-                            handle: Rectangle {
-                                x: volume.leftPadding + volume.visualPosition * (volume.availableWidth - width)
-                                y: volume.topPadding + volume.availableHeight / 2 - height / 2
-                                width: 20; height: 20; radius: 10; color: center.accent
-                                border.width: volume.visualFocus ? 3 : 0; border.color: center.textColor
+                            AudioDevicePicker {
+                                objectName: "audio-output"
+                                model: center.snapshot.outputs || []; currentIndex: (center.snapshot.outputs || []).findIndex(item => item.id === center.snapshot.output)
+                                displayText: center.output?.name || "No audio output"; enabled: !!center.output && !center.busy
+                                Accessible.name: "Audio output"
+                                onActivated: center.controlRequested("output", currentValue)
                             }
-                            // Commit once on release; keyboard changes are immediate.
-                            onMoved: if (!pressed) center.controlRequested("volume", value)
-                            onPressedChanged: if (!pressed) center.controlRequested("volume", value)
+                            AudioDevicePicker {
+                                objectName: "audio-input"
+                                visible: center.audioDetails
+                                model: center.snapshot.inputs || []; currentIndex: (center.snapshot.inputs || []).findIndex(item => item.id === center.snapshot.input)
+                                displayText: center.input?.name || "No microphone input"; enabled: !!center.input && !center.busy
+                                Accessible.name: "Microphone input"
+                                onActivated: center.controlRequested("input", currentValue)
+                            }
+                            SettingsButton {
+                                theme: center
+                                text: "Audio mixer"
+                                visible: center.audioDetails
+                                onClicked: center.launchRequested("audio")
+                            }
                         }
-                        Text { text: Math.round(volume.value) + "%"; font.family: center.uiFont; font.pixelSize: 12; color: center.textColor; Layout.preferredWidth: 35 }
                     }
-                    SettingsComboBox {
-                        objectName: "audio-output"; theme: center; Layout.fillWidth: true
-                        model: center.snapshot.outputs || []; currentIndex: (center.snapshot.outputs || []).findIndex(item => item.id === center.snapshot.output)
-                        displayText: center.output?.name || "No audio output"; enabled: !!center.output && !center.busy
-                        Accessible.name: "Audio output"
-                        onActivated: center.controlRequested("output", currentValue)
-                    }
-                    SettingsComboBox {
-                        objectName: "audio-input"; theme: center; Layout.fillWidth: true; visible: center.audioDetails
-                        model: center.snapshot.inputs || []; currentIndex: (center.snapshot.inputs || []).findIndex(item => item.id === center.snapshot.input)
-                        displayText: center.input?.name || "No microphone input"; enabled: !!center.input && !center.busy
-                        Accessible.name: "Microphone input"
-                        onActivated: center.controlRequested("input", currentValue)
-                    }
-                    SettingsButton { theme: center; text: "Audio mixer"; visible: center.audioDetails; onClicked: center.launchRequested("audio") }
                     Text {
                         text: center.error || (center.busy ? "Applying…" : ""); visible: text !== ""; textFormat: Text.PlainText
-                        font.family: center.uiFont; font.pixelSize: 12; color: center.accent; wrapMode: Text.Wrap; Layout.fillWidth: true
+                        font.family: center.uiFont; font.pixelSize: 12; color: center.error ? center.accent : center.muted
+                        wrapMode: Text.Wrap; Layout.fillWidth: true
                     }
                 }
             }
         }
-        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: center.raised }
-        // 3. Notifications use the remaining height.
-        RowLayout {
-            Layout.fillWidth: true; spacing: 6
-            Text { text: "Notifications" + (center.notifications.length ? " · " + center.notifications.length : ""); font.family: center.uiFont; font.pixelSize: 16; font.weight: Font.DemiBold; color: center.textColor; Layout.fillWidth: true }
-            SettingsButton { objectName: "dnd"; theme: center; text: "DND"; primary: center.dnd; Accessible.name: "Do not disturb"; onClicked: center.dndRequested() }
-            SettingsButton { objectName: "clear"; theme: center; text: "Clear"; enabled: center.notifications.length > 0; Accessible.name: "Clear notifications"; onClicked: center.clearRequested() }
+        ColumnLayout {
+            id: notificationHeader
+            Layout.fillWidth: true
+            spacing: 9
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: center.lineColor }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                Text {
+                    Layout.fillWidth: true
+                    text: "Notifications" + (center.notifications.length ? " · " + center.notifications.length : "")
+                    font.family: center.uiFont
+                    font.pixelSize: 17
+                    font.weight: Font.DemiBold
+                    color: center.textColor
+                    elide: Text.ElideRight
+                }
+                SettingsButton {
+                    objectName: "dnd"
+                    theme: center
+                    text: center.width < 380 ? "DND" : "Do not disturb"
+                    primary: center.dnd
+                    implicitHeight: 32
+                    padding: 7
+                    Accessible.name: "Do not disturb"
+                    Accessible.checkable: true
+                    Accessible.checked: center.dnd
+                    onClicked: center.dndRequested()
+                }
+                SettingsButton {
+                    objectName: "clear"
+                    theme: center
+                    text: "Clear"
+                    implicitHeight: 32
+                    padding: 7
+                    enabled: center.notifications.length > 0
+                    Accessible.name: "Clear notifications"
+                    onClicked: center.clearRequested()
+                }
+            }
         }
         Item {
-            Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 64
-            ColumnLayout {
-                visible: center.notifications.length === 0; anchors.centerIn: parent; spacing: 10
-                SessionIcon { name: "bell"; color: center.textColor; opacity: 0.35; Layout.alignment: Qt.AlignHCenter; implicitWidth: 32; implicitHeight: 32 }
-                Text { text: "You're all caught up"; font.family: center.uiFont; font.pixelSize: 14; color: center.textColor; opacity: 0.6 }
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 52
+            Pane {
+                visible: center.notifications.length === 0
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                padding: 10
+                background: Rectangle { radius: 13; color: center.insetColor; border.width: 1; border.color: center.lineColor }
+                contentItem: RowLayout {
+                    spacing: 8
+                    SessionIcon { name: "bell"; color: center.muted; implicitWidth: 20; implicitHeight: 20 }
+                    Text {
+                        Layout.fillWidth: true
+                        text: "No notifications"
+                        font.family: center.uiFont
+                        font.pixelSize: 13
+                        color: center.muted
+                        elide: Text.ElideRight
+                    }
+                }
             }
             ListView {
                 id: notificationList
                 objectName: "notifications"; anchors.fill: parent; clip: true; spacing: 8
                 model: center.notifications
-                ScrollBar.vertical: ScrollBar {}
+                ScrollBar.vertical: PanelScrollBar {}
                 delegate: NotificationCard {
                     required property var modelData
                     width: notificationList.width; theme: center; notification: modelData

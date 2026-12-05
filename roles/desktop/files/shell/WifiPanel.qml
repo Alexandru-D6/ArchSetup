@@ -115,28 +115,32 @@ ColumnLayout {
         delegate: Button {
             id: network
             required property var modelData
+            readonly property bool chosen: wifi.selected?.ssid === modelData.ssid && wifi.selected?.security === modelData.security
             objectName: "wifi-network-" + modelData.ssid
-            Layout.fillWidth: true; implicitHeight: 62; padding: 12
+            Layout.fillWidth: true; implicitHeight: 56; padding: 10
             enabled: !wifi.busy
+            hoverEnabled: true
             Accessible.name: modelData.ssid + (modelData.connected ? ", connected" : ", " + modelData.security)
             onClicked: wifi.selected = modelData
             background: Rectangle {
-                radius: 14; color: wifi.theme.raised
-                border.width: network.hovered || network.activeFocus || (wifi.selected?.ssid === network.modelData.ssid && wifi.selected?.security === network.modelData.security) ? 2 : 0
-                border.color: wifi.theme.accent
+                radius: 13
+                color: network.chosen ? Qt.tint(wifi.theme.raised, Qt.alpha(wifi.theme.accent, 0.14))
+                    : network.hovered ? wifi.theme.raised : wifi.theme.insetColor
+                border.width: network.visualFocus ? 2 : 1
+                border.color: network.visualFocus || network.chosen ? wifi.theme.accent : wifi.theme.lineColor
             }
             contentItem: RowLayout {
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 4
                     Text {
                         text: network.modelData.ssid; textFormat: Text.PlainText; elide: Text.ElideRight
-                        Layout.fillWidth: true; font.family: wifi.theme.uiFont; font.pixelSize: 13; color: wifi.theme.textColor
+                        Layout.fillWidth: true; font.family: wifi.theme.uiFont; font.pixelSize: 13; font.weight: Font.DemiBold; color: wifi.theme.textColor
                     }
                     Text {
                         text: (network.modelData.connected ? "Connected · " : network.modelData.known ? "Saved · " : "")
                             + (network.modelData.security === "open" ? "Open" : network.modelData.security === "psk" ? "Password protected" : network.modelData.security === "wep" ? "Unsupported security" : "Enterprise")
                         Layout.fillWidth: true; elide: Text.ElideRight
-                        font.family: wifi.theme.uiFont; font.pixelSize: 11; color: wifi.theme.textColor; opacity: 0.7
+                        font.family: wifi.theme.uiFont; font.pixelSize: 11; color: wifi.theme.muted
                     }
                 }
                 Text {

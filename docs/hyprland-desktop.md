@@ -143,6 +143,8 @@ validated Hyprland API series.
 
 The right end of the bar has one **Control center** button. Its side panel has
 three sections: uptime with Settings and Power, quick actions, and notifications.
+On narrow screens the quick actions stack in one column. Quick actions and
+notifications scroll independently when the panel is short.
 See the [control center preview](images/desktop-control-center.png).
 Super+Comma and Super+N both toggle this panel on the focused monitor. Escape or
 clicking outside dismisses it. Power opens the existing session menu.

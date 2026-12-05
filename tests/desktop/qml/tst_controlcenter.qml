@@ -3,6 +3,7 @@ import QtTest
 import "../../../roles/desktop/files/shell"
 
 Item {
+    id: fixture
     width: 440; height: 900
     ControlCenter { id: center; anchors.fill: parent }
     SignalSpy { id: control; target: center; signalName: "controlRequested" }
@@ -18,6 +19,7 @@ Item {
         name: "ControlCenter"
         when: windowShown
         function init() {
+            fixture.width = 440; fixture.height = 900;
             center.snapshot = {uptime: 93780, wifiAvailable: true, wifiEnabled: true, wifiName: "Home", wifiDevice: "wlan0",
                 bluetoothAvailable: true, bluetoothEnabled: false, nightAvailable: true,
                 output: "speakers", outputs: [{id: "speakers", name: "Speakers", volume: 42, muted: false}, {id: "headphones", name: "Headphones", volume: 50, muted: false}],
@@ -149,6 +151,20 @@ Item {
             mouseClick(notifications.itemAtIndex(0), 32, 54);
             compare(opened, true);
             compare(close.count, 1);
+        }
+        function test_narrow_panel_keeps_audio_and_notifications_accessible() {
+            fixture.width = 320; fixture.height = 480;
+            const scroll = findChild(center, "quick-settings-scroll");
+            const wifi = findChild(center, "wifi");
+            const bluetooth = findChild(center, "bluetooth");
+            tryVerify(() => bluetooth.mapToItem(center, 0, 0).y > wifi.mapToItem(center, 0, 0).y);
+            compare(wifi.width, bluetooth.width);
+            verify(scroll.contentHeight > scroll.height);
+            scroll.contentItem.contentY = scroll.contentHeight - scroll.height;
+            mouseClick(findChild(center, "audio-mute"));
+            compare(Array.from(control.signalArguments[0]), ["mute", true]);
+            mouseClick(findChild(center, "dnd"));
+            compare(dnd.count, 1);
         }
     }
 }

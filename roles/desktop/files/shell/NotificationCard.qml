@@ -17,14 +17,14 @@ Rectangle {
         action.invoke();
     }
     implicitHeight: contents.implicitHeight + 24
-    radius: 18
+    radius: compact ? 18 : 13
     color: critical ? theme.accent : theme.raised
     readonly property color foreground: critical ? theme.accentText : theme.textColor
     readonly property var controlsTheme: ({uiFont: theme.uiFont, textColor: foreground,
         raised: critical ? Qt.darker(theme.accent, 1.2) : theme.raised,
         accent: critical ? theme.accentText : theme.accent, accentText: critical ? theme.accent : theme.accentText})
     border.width: critical ? 2 : 1
-    border.color: theme.accent
+    border.color: critical || compact ? theme.accent : Qt.alpha(theme.textColor, 0.17)
     MouseArea {
         anchors.fill: parent
         enabled: !!card.defaultAction
