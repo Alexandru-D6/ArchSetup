@@ -16,6 +16,7 @@ Rectangle {
         id: configuration
         anchors.fill: parent
         store: store
+        colorThemes: [{id: "rose", name: "Rose"}, {id: "material", name: "Material"}]
         visible: false
         onClosed: visible = false
     }
@@ -23,6 +24,7 @@ Rectangle {
     SignalSpy { id: applyRequest; target: store; signalName: "applyRequested" }
     SignalSpy { id: previewRequest; target: store; signalName: "previewRequested" }
     SignalSpy { id: screenDecision; target: store; signalName: "screenDecisionRequested" }
+    SignalSpy { id: themeRequest; target: configuration; signalName: "colorThemeRequested" }
 
     TestCase {
         name: "Configuration"
@@ -94,9 +96,13 @@ Rectangle {
             configuration.muted = "#6f535e";
             configuration.accent = "#bd0056";
             configuration.accentText = "#ffffff";
+            configuration.colorTheme = "rose";
+            configuration.colorThemeBusy = false;
+            configuration.colorThemeError = "";
             configuration.visible = true;
             configuration.clearSearch();
             closed.clear(); applyRequest.clear(); previewRequest.clear(); screenDecision.clear();
+            themeRequest.clear();
             tryVerify(() => control("settings-lock-power") !== null);
             control("settings-general-scroll").highlightedSetting = "";
             control("settings-general-scroll").contentY = 0;
@@ -110,7 +116,7 @@ Rectangle {
         }
         function test_search_data() {
             return [
-                {tag: "category", query: " GENERAL ", count: 7},
+                {tag: "category", query: " GENERAL ", count: 8},
                 {tag: "aliases and whitespace", query: "  LOGIN   password ", count: 1},
                 {tag: "multiple terms", query: "lock restart", count: 1},
                 {tag: "no matches", query: "nonexistent", count: 0},
@@ -123,6 +129,32 @@ Rectangle {
             compare(configuration.results.length, data.count);
             compare(control("settings-search-empty").visible, configuration.searching && data.count === 0);
             compare(store.dirty, false);
+        }
+        function test_color_theme_search_and_selection() {
+            change();
+            store.selectedCategory = "screen";
+            configuration.query = "color theme";
+            compare(configuration.results.length, 1);
+            configuration.activateResult(0);
+            compare(store.selectedCategory, "general");
+            const picker = control("settings-color-theme");
+            tryCompare(picker, "activeFocus", true);
+            compare(picker.currentValue, "rose");
+            keyClick(Qt.Key_End);
+            compare(themeRequest.count, 1);
+            compare(themeRequest.signalArguments[0][0], "material");
+            compare(store.draft[fixture.field], false);
+            compare(applyRequest.count, 0);
+
+            configuration.colorThemeBusy = true;
+            compare(picker.enabled, false);
+            configuration.colorThemeError = "Could not change the color theme.";
+            configuration.colorThemeBusy = false;
+            compare(picker.currentValue, "rose");
+            compare(control("settings-row-general.colorTheme").error, configuration.colorThemeError);
+
+            configuration.colorTheme = "material";
+            compare(picker.currentValue, "material");
         }
         function test_taskbar_position_search_and_apply() {
             const field = "general.taskbarPosition";

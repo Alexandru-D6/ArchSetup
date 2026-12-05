@@ -526,9 +526,10 @@ See the [window preview](images/desktop-configuration.png) and
 [settings architecture and remaining date-format presets](desktop-settings-plan.md).
 
 Put images in `~/Pictures/Wallpapers`, then use Wallpaper in quick settings.
-The **Color theme** action in desktop search selects **Rose** or the previous **Material**
-palette. Rose starts in light mode and includes a matching dark variant; the
-**Light / dark** control switches modes. Set `archsetup_desktop_theme: material`
+Choose **Rose** or **Material** under **Configuration → General → Color theme**.
+The change takes effect immediately. The **Color theme** action in desktop search
+opens this setting. Rose starts in light mode and includes a matching dark variant.
+The **Light / dark** control switches modes. Set `archsetup_desktop_theme: material`
 in inventory to change the managed default. Explicit theme, light/dark and wallpaper
 choices are stored in user-owned `state.json` and survive Ansible reruns.
 Rose keeps its pink accents with any wallpaper; Material derives an accent from

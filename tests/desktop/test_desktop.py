@@ -1788,13 +1788,21 @@ else:
         self.assertEqual(state['theme'], 'rose')
         # Selecting a preset persists it; refreshes and mode changes retain the
         # wallpaper and the explicit choice even when the managed default differs.
-        with patch.object(self.actions, 'menu', return_value='Material'), patch.object(self.actions.subprocess, 'run'):
+        with patch.object(self.actions.subprocess, 'run') as command:
             self.actions.main('theme-select')
+            self.assertEqual(command.call_args.args[0], ('qs', '-p', str(self.profile / 'shell'),
+                                                        'ipc', 'call', 'desktop', 'toggle', 'theme-select'))
+            self.actions.main('theme-select:material')
+            self.assertEqual(command.call_args.args[0], ['hyprctl', 'reload'])
         self.actions.main('refresh-theme')
         state = json.loads((self.profile / 'state.json').read_text())
         self.assertEqual(state['theme'], 'material')
         self.assertFalse(state['light'])
         self.assertEqual(state['wallpaper'], '/tmp/picture.png')
+        self.assertEqual(json.loads((self.profile / 'theme/palette.json').read_text())['theme'], 'material')
+        with self.assertRaisesRegex(ValueError, 'Select an available color theme'):
+            self.actions.main('theme-select:unknown')
+        self.assertEqual(json.loads((self.profile / 'state.json').read_text()), state)
         with patch.object(self.actions.subprocess, 'run'):
             self.actions.main('theme')
         state = json.loads((self.profile / 'state.json').read_text())

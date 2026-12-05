@@ -163,12 +163,9 @@ def refresh_theme(state):
     colors['423240'] = bytes(round(base * 0.78 + highlight * 0.22) for base, highlight in zip(raised, accent)).hex()
     tokens = re.compile('|'.join(colors))
     folder = ROOT / 'theme'
-    folder.mkdir(exist_ok=True)
-    atomic_write(folder / 'palette.json', json.dumps(palette) + '\n')
-    # Fixed local paths keep personal filenames out of config and shell commands.
-    write_wallpaper(folder, state, palette)
     configurations = ['fuzzel.ini', 'swaync.css', 'hyprlock.conf', 'lock-power.conf', 'kitty.conf']
     if (ROOT / 'lock-identity.conf').exists(): configurations.append('lock-identity.conf')
+    generated = {}
     for name in configurations:
         lines = (ROOT / name).read_text().splitlines(keepends=True)
         for index, line in enumerate(lines):
@@ -181,9 +178,49 @@ def refresh_theme(state):
         content = ''.join(lines)
         if name == 'hyprlock.conf' and 'lock-identity.conf' in configurations:
             content = content.replace(str(ROOT / 'lock-identity.conf'), str(folder / 'lock-identity.conf'))
+        generated[name] = content
+    folder.mkdir(exist_ok=True)
+    # Fixed local paths keep personal filenames out of config and shell commands.
+    write_wallpaper(folder, state, palette)
+    for name, content in generated.items():
         atomic_write(folder / name, content)
     atomic_write(folder / 'colors.lua', 'hl.config({general={col={active_border="rgba(' + colors['c4a7e7'] + 'bb)",inactive_border="rgba(' + colors['45404f'] + '55)"}}})\n')
+    atomic_write(folder / 'palette.json', json.dumps(palette) + '\n')
     atomic_write(ROOT / 'state.json', json.dumps(state) + '\n')
+
+
+def update_appearance(action):
+    change = {}
+    if action.startswith('theme-select:'):
+        name = action.partition(':')[2]
+        presets = json.loads((ROOT / 'themes.json').read_text())
+        if name not in presets:
+            raise ValueError('Select an available color theme')
+        change = {'theme': name, 'light': presets[name]['defaultLight']}
+    elif action in ('wallpaper', 'wallpaper-random'):
+        folder = Path.home() / 'Pictures' / 'Wallpapers'
+        files = sorted(str(p) for p in folder.glob('*') if p.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp'))
+        if action == 'wallpaper-random' and not files:
+            run('notify-send', 'No wallpapers found', str(folder))
+            return
+        selected = random.choice(files) if action == 'wallpaper-random' else menu(['[Default background]'] + files, 'Wallpaper')
+        if selected is None: return
+        change['wallpaper'] = '' if selected == '[Default background]' else selected
+
+    # Read state after the wallpaper menu closes. Use the settings writer lock
+    # because both theme and keyboard changes regenerate the lock identity file.
+    descriptor = os.open(ROOT / '.settings.lock', os.O_CREAT | os.O_RDWR | os.O_CLOEXEC, 0o600)
+    with os.fdopen(descriptor, 'r+') as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX)
+        path = ROOT / 'state.json'
+        state = json.loads(path.read_text()) if path.exists() else {}
+        if action == 'theme':
+            change['light'] = not appearance(state)['light']
+        state.update(change)
+        refresh_theme(state)
+        if action != 'refresh-theme':
+            subprocess.run(['hyprctl', 'reload'], check=False)
+
 
 def close_popup(path):
     # The owning helper controls its own child. Never signal a PID read from disk.
@@ -605,7 +642,7 @@ def main(action):
                         recording_cleanup.join(timeout=3)
     elif action == 'retire-notifications': retire_notifications()
     elif action.startswith('volume:'): change_volume(int(action.partition(':')[2]))
-    elif action in ('overview', 'settings', 'notifications', 'configuration', 'session', 'media', 'launcher', 'help', 'emoji'):
+    elif action in ('overview', 'settings', 'notifications', 'configuration', 'theme-select', 'session', 'media', 'launcher', 'help', 'emoji'):
         run('qs', '-p', str(ROOT / 'shell'), 'ipc', 'call', 'desktop', 'toggle', action)
     elif action in ('keyboard', 'widgets', 'bar'):
         shell_toggle(action)
@@ -635,9 +672,6 @@ def main(action):
                 run('notify-send', 'Result copied', value)
             except (ValueError, SyntaxError, ZeroDivisionError, OverflowError) as error:
                 run('notify-send', 'Calculation failed', str(error))
-    elif action == 'refresh-theme':
-        path = ROOT / 'state.json'
-        refresh_theme(json.loads(path.read_text()) if path.exists() else {})
     elif action == 'status':
         def probe(*args):
             try:
@@ -652,30 +686,8 @@ def main(action):
         print(json.dumps(dict(volume=volume.removeprefix('Volume: ') or 'No audio', network=network or 'Disconnected', media=media,
                               canFirmwareSetup=firmware in ('s "yes"', 's "challenge"'),
                               brightness=any(Path('/sys/class/backlight').glob('*')))))
-    elif action in ('theme', 'theme-select', 'wallpaper', 'wallpaper-random'):
-        path = ROOT / 'state.json'
-        state = json.loads(path.read_text()) if path.exists() else {}
-        if action == 'theme':
-            state['light'] = not appearance(state)['light']
-        elif action == 'theme-select':
-            presets = json.loads((ROOT / 'themes.json').read_text())
-            selected = menu([preset['name'] for preset in presets.values()], 'Color theme')
-            if selected is None: return
-            name = next((name for name, preset in presets.items() if preset['name'] == selected), None)
-            if name is None: raise ValueError('Select an available color theme')
-            state['theme'] = name
-            state['light'] = presets[name]['defaultLight']
-        else:
-            folder = Path.home() / 'Pictures' / 'Wallpapers'
-            files = sorted(str(p) for p in folder.glob('*') if p.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp'))
-            if action == 'wallpaper-random' and not files:
-                run('notify-send', 'No wallpapers found', str(folder))
-                return
-            selected = random.choice(files) if action == 'wallpaper-random' else menu(['[Default background]'] + files, 'Wallpaper')
-            if selected is None: return
-            state['wallpaper'] = '' if selected == '[Default background]' else selected
-        refresh_theme(state)
-        subprocess.run(['hyprctl', 'reload'], check=False)
+    elif action in ('refresh-theme', 'theme', 'wallpaper', 'wallpaper-random') or action.startswith('theme-select:'):
+        update_appearance(action)
     elif action == 'poweroff':
         run('qs', '-p', str(ROOT / 'shell'), 'ipc', 'call', 'desktop', 'shutdown')
     elif action == 'firmware-setup':

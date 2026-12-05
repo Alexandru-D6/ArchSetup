@@ -13,6 +13,10 @@ FocusScope {
     property color muted: Qt.tint(textColor, Qt.alpha(surface, 0.24))
     property color accent: "#bd0056"
     property color accentText: "#ffffff"
+    property var colorThemes: []
+    property string colorTheme: ""
+    property bool colorThemeBusy: false
+    property string colorThemeError: ""
     property bool inset: true
     property alias query: search.text
     property alias registry: settingsRegistry
@@ -28,6 +32,7 @@ FocusScope {
     readonly property color lineColor: Qt.alpha(textColor, 0.16)
     readonly property color selectionColor: Qt.tint(raised, Qt.alpha(accent, 0.14))
     signal closed()
+    signal colorThemeRequested(string themeId)
 
     function focusSearch() { search.forceActiveFocus(); }
     function clearSearch() { search.clear(); focusSearch(); }
@@ -42,8 +47,13 @@ FocusScope {
     function activateResult(index) {
         if (index < 0 || index >= results.length) return;
         selectedResult = index;
-        pendingSetting = results[index].id;
-        store.selectedCategory = results[index].category;
+        revealSetting(results[index].id);
+    }
+    function revealSetting(id) {
+        const setting = settingsRegistry.setting(id);
+        if (!setting) return;
+        pendingSetting = id;
+        store.selectedCategory = setting.category;
         revealPending();
     }
     function moveResult(delta) {

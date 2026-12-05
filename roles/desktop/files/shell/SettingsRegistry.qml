@@ -31,6 +31,8 @@ QtObject {
             description: "Rotate or flip this display.", keywords: "screen display monitor orientation portrait landscape transform"},
         {id: "screen.position", category: "screen", section: "Arrangement", label: "Position",
             description: "Place this display in the desktop layout, in logical pixels. Displays must not overlap.", keywords: "screen display monitor arrangement layout position left right above below coordinates"},
+        {id: "general.colorTheme", category: "general", section: "Appearance", label: "Color theme",
+            description: "Choose a desktop color palette. The theme changes immediately.", keywords: "colour theme colors rose material"},
         {id: "general.timezone", category: "general", section: "Date and time", label: "Timezone",
             description: "Choose the system timezone. Authorization may be required when applying.", keywords: "time zone city region country clock daylight saving"},
         {id: "general.utcOffset", category: "general", section: "Date and time", label: "UTC offset",

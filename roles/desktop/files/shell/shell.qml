@@ -105,12 +105,13 @@ ShellRoot {
             return;
         }
         if (name === "configuration") { openConfiguration(); return; }
+        if (name === "theme-select") { openConfiguration("general.colorTheme"); return; }
         if (name === "session") sessionMenu.select("lock");
         if (name === "overview" && page !== name) windowOverview.open(Hyprland.activeToplevel);
         if (name === "session" || name === "overview" || name === "media")
             page = page === name ? "" : name;
     }
-    function openConfiguration() {
+    function openConfiguration(settingId = "") {
         controlCenterOpen = false;
         timeCenterOpen = false;
         if (!configurationOpen) {
@@ -120,6 +121,10 @@ ShellRoot {
             configurationWindow.focusSearch();
         }
         page = "";
+        if (settingId) Qt.callLater(() => {
+            configurationWindow.query = "";
+            configurationWindow.revealSetting(settingId);
+        });
         focusTimer.restart();
     }
     function focusConfiguration() {
@@ -256,6 +261,33 @@ ShellRoot {
             try { root.palette = JSON.parse(text()); if (!clockProcess.running) clockProcess.running = true; }
             catch (e) { console.warn(e); }
         }
+    }
+    FileView {
+        id: themeCatalog
+        property var choices: []
+        path: root.profile + "/themes.json"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const themes = JSON.parse(text());
+                choices = Object.keys(themes).map(id => ({id: id, name: themes[id].name}));
+            } catch (error) {
+                choices = [];
+                console.warn(error);
+            }
+        }
+        onLoadFailed: choices = []
+    }
+    Process {
+        id: themeWriter
+        property string error: ""
+        // qmllint disable signal-handler-parameters
+        onExited: exitCode => {
+            if (exitCode === 0) paletteFile.reload();
+            else error = "Could not change the color theme.";
+        }
+        // qmllint enable signal-handler-parameters
     }
     Process {
         id: clockProcess
@@ -730,6 +762,16 @@ ShellRoot {
             muted: root.muted
             accent: root.accent
             accentText: root.accentText
+            colorThemes: themeCatalog.choices
+            colorTheme: root.palette.theme || root.userState.theme || root.preferences.defaultTheme || "rose"
+            colorThemeBusy: themeWriter.running
+            colorThemeError: colorThemes.length ? themeWriter.error : "Color themes are unavailable."
+            onColorThemeRequested: themeId => {
+                if (themeWriter.running) return;
+                themeWriter.error = "";
+                themeWriter.command = [root.profile + "/bin/desktop-action", "theme-select:" + themeId];
+                themeWriter.running = true;
+            }
             onClosed: root.configurationOpen = false
         }
     }

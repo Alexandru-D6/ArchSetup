@@ -21,6 +21,7 @@ Flickable {
 
     function revealSetting(id) {
         const targets = {
+            "general.colorTheme": [colorThemeRow, colorTheme],
             "general.timezone": [timezoneRow, timezonePicker],
             "general.utcOffset": [offsetRow, offsetValue],
             "general.taskbarPosition": [taskbarRow, taskbarPosition],
@@ -52,6 +53,29 @@ Flickable {
             font.pixelSize: 20
             font.weight: Font.DemiBold
             Layout.fillWidth: true
+        }
+        SettingsRow {
+            id: colorThemeRow
+            objectName: "settings-row-general.colorTheme"
+            Layout.fillWidth: true
+            inlineControl: true
+            metadata: page.registry.setting("general.colorTheme")
+            theme: page.theme
+            highlighted: page.highlightedSetting === metadata.id
+            error: page.theme.colorThemeError
+            SettingsComboBox {
+                id: colorTheme
+                objectName: "settings-color-theme"
+                Layout.fillWidth: true
+                theme: page.theme
+                model: page.theme.colorThemes
+                enabled: !page.store.busy && !page.theme.colorThemeBusy && count > 0
+                Accessible.name: colorThemeRow.metadata.label
+                currentIndex: page.theme.colorThemeBusy ? -1
+                    : page.theme.colorThemes.findIndex(item => item.id === page.theme.colorTheme)
+                displayText: page.theme.colorThemeBusy ? "Applying…" : currentText
+                onActivated: if (currentValue !== page.theme.colorTheme) page.theme.colorThemeRequested(currentValue)
+            }
         }
         Text {
             text: page.store.catalogError
