@@ -52,9 +52,14 @@ and category controls stable while results scroll. Size the palette to the
 available monitor space and adapt columns to the usable width.
 [Search palette](../roles/desktop/files/shell/SearchPalette.qml) · [Emoji picker](../roles/desktop/files/shell/EmojiPicker.qml)
 
+Use Spotlight's translucent backdrop and compositor blur for the session menu,
+clipboard history, media controls, on-screen keyboard, and notification popups.
+Fuzzel uses a single translucent fill with the same compositor blur.
+[Palette background](../roles/desktop/files/shell/PaletteBackground.qml) · [Hyprland layer rules](../roles/desktop/templates/hyprland.lua.j2)
+
 The existing previews show the palette over the desktop wallpaper and in a
 solid settings window.
-[Spotlight](images/desktop-shortcuts-search.png) · [Rose desktop](images/desktop-session.png) · [Dark settings](images/desktop-configuration-dark.png)
+[Spotlight](images/desktop-shortcuts-search.png) · [Rose session menu](images/desktop-session.png) · [Dark settings](images/desktop-configuration-dark.png)
 
 ## Controls and interaction
 

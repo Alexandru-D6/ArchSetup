@@ -20,7 +20,7 @@ FocusScope {
     readonly property var rows: {
         const terms = search.text.toLowerCase().trim().split(/\s+/).filter(Boolean);
         const groups = [];
-        const history = entries.concat([{id: "clear", label: "[Clear history]", thumbnail: ""}]);
+        const history = entries.concat([{id: "clear", label: "Clear history", thumbnail: ""}]);
         let images = null;
         for (const entry of history) {
             const text = entry.thumbnail ? "image" : entry.label.toLowerCase();
@@ -38,33 +38,45 @@ FocusScope {
         }
         return groups;
     }
-    implicitWidth: 960
-    implicitHeight: 54 + Math.min(720, Math.max(textHeight,
+    implicitWidth: 840
+    implicitHeight: 70 + Math.min(660, Math.max(textHeight,
         rows.reduce((height, row) => height + (row[0].thumbnail ? thumbnailHeight + gap : textHeight), 0)))
 
     onRowsChanged: {
         selectedRow = 0;
         selectedColumn = 0;
+        list.positionViewAtBeginning();
     }
     function focusSearch() { search.forceActiveFocus(); }
 
-    Rectangle {
+    PaletteBackground {
         anchors.fill: parent
-        radius: 16
-        color: menu.theme.surface
-        border.color: menu.theme.accent
-        border.width: 2
+        surface: menu.theme.surface
+        ink: menu.theme.ink
+        accent: menu.theme.accent
+        light: menu.theme.light !== false
+    }
+    SessionIcon {
+        anchors { left: parent.left; leftMargin: 15; verticalCenter: search.verticalCenter }
+        name: "search"
+        width: 25
+        height: 25
+        color: menu.theme.accent
     }
     TextField {
         id: search
         objectName: "clipboard-search"
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
-        height: 30
+        anchors { left: parent.left; leftMargin: 48; right: parent.right; rightMargin: 14; top: parent.top; topMargin: 10 }
+        height: 42
+        padding: 2
         font.family: menu.uiFont
-        font.pointSize: 12
-        placeholderText: "Clipboard"
+        font.pixelSize: 22
+        placeholderText: "Search clipboard"
         placeholderTextColor: menu.theme.muted
         color: menu.theme.ink
+        selectionColor: menu.theme.accent
+        selectedTextColor: menu.theme.onAccent
+        Accessible.name: placeholderText
         background: null
         focus: true
         Keys.onEscapePressed: menu.cancelled()
@@ -95,10 +107,15 @@ FocusScope {
             event.accepted = true;
         }
     }
+    Rectangle {
+        anchors { left: parent.left; right: parent.right; top: search.bottom; leftMargin: 14; rightMargin: 14 }
+        height: 1
+        color: Qt.alpha(menu.theme.ink, 0.18)
+    }
     ListView {
         id: list
         objectName: "clipboard-rows"
-        anchors { top: search.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: 10; topMargin: 4; rightMargin: 16 }
+        anchors { top: search.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: 14; topMargin: 6; rightMargin: 20 }
         clip: true
         model: menu.rows
         boundsBehavior: Flickable.StopAtBounds
@@ -118,15 +135,17 @@ FocusScope {
                     required property int index
                     objectName: "clipboard-entry-" + modelData.id
                     readonly property bool image: modelData.thumbnail !== ""
-                    readonly property bool highlighted: hovered || (row.index === menu.selectedRow && index === menu.selectedColumn)
+                    readonly property bool highlighted: row.index === menu.selectedRow && index === menu.selectedColumn
                     width: image ? Math.min(menu.thumbnailWidth, row.width) : row.width
                     height: image ? menu.thumbnailHeight : menu.textHeight
                     focusPolicy: Qt.NoFocus
+                    hoverEnabled: true
                     Accessible.name: image ? "Clipboard image" : modelData.label
                     onClicked: menu.selected(modelData.id)
                     background: Rectangle {
-                        radius: 4
-                        color: entry.highlighted ? menu.theme.accent : "transparent"
+                        radius: 8
+                        color: entry.highlighted ? Qt.alpha(menu.theme.accent, 0.22)
+                            : entry.hovered ? Qt.alpha(menu.theme.raised, 0.68) : "transparent"
                     }
                     contentItem: Item {
                         Text {
@@ -137,8 +156,8 @@ FocusScope {
                             elide: Text.ElideRight
                             verticalAlignment: Text.AlignVCenter
                             font.family: menu.uiFont
-                            font.pointSize: 12
-                            color: entry.highlighted ? menu.theme.onAccent : menu.theme.ink
+                            font.pixelSize: 13
+                            color: menu.theme.ink
                         }
                         Image {
                             anchors.fill: parent
@@ -157,7 +176,7 @@ FocusScope {
             anchors { left: parent.left; top: parent.top; leftMargin: 6 }
             text: "No matching entries"
             font.family: menu.uiFont
-            font.pointSize: 12
+            font.pixelSize: 13
             color: menu.theme.muted
         }
     }

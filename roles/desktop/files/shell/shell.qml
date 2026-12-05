@@ -326,17 +326,18 @@ ShellRoot {
         id: chip
         property bool selected: false
         padding: 0
-        implicitHeight: 30
+        implicitHeight: 32
         implicitWidth: Math.max(34, contentItem.implicitWidth + 22)
         hoverEnabled: true
         background: Rectangle {
-            radius: height / 2
-            color: chip.selected ? root.accent : chip.hovered || chip.visualFocus ? root.raised : "transparent"
-            border.width: chip.visualFocus ? 2 : 0
-            border.color: root.accent
+            radius: 9
+            color: chip.selected ? Qt.alpha(root.accent, 0.25)
+                : Qt.alpha(root.raised, chip.hovered || chip.down ? 0.8 : 0.55)
+            border.width: chip.visualFocus ? 2 : 1
+            border.color: chip.selected || chip.visualFocus ? root.accent : Qt.alpha(root.ink, 0.17)
         }
         contentItem: Text {
-            text: chip.text; color: chip.selected ? root.accentText : root.ink
+            text: chip.text; color: root.ink
             font.family: root.uiFont; font.pixelSize: 13
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
@@ -362,9 +363,9 @@ ShellRoot {
                 position: root.preferences.clockPlacement?.desktop || null
                 safeTop: root.barVisible && !root.barBottom ? 56 : 16
                 safeBottom: root.barVisible && root.barBottom ? 56 : 16
-                readonly property real dialSize: Math.max(1, Math.min(230, desktopBackground.width - 32, desktopBackground.height - safeTop - safeBottom - dateCaption.height - 10))
+                readonly property real dialSize: Math.max(1, Math.min(230, desktopBackground.width - 32, desktopBackground.height - safeTop - safeBottom - dateBadge.height - 10))
                 width: dialSize
-                height: dialSize + 10 + dateCaption.height
+                height: dialSize + 10 + dateBadge.height
                 defaultY: desktopBackground.height - 70 - dialSize
                 Image {
                     width: desktopClock.dialSize; height: width
@@ -373,17 +374,30 @@ ShellRoot {
                     asynchronous: true
                     retainWhileLoading: true
                 }
-                Text {
-                    id: dateCaption
-                    objectName: "desktop-clock-date"
+                Rectangle {
+                    id: dateBadge
                     y: desktopClock.dialSize + 10
-                    width: parent.width
-                    text: desktopTime.snapshot.date || ""
-                    color: root.ink
-                    font.family: root.uiFont
-                    font.pixelSize: 13
-                    elide: Text.ElideRight
-                    horizontalAlignment: Text.AlignHCenter
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(parent.width, dateCaption.implicitWidth + 24)
+                    height: visible ? dateCaption.implicitHeight + 10 : 0
+                    visible: dateCaption.text.length > 0
+                    radius: 9
+                    color: Qt.tint(root.surface, Qt.alpha(root.raised, 0.62))
+                    border.width: 1
+                    border.color: Qt.alpha(root.ink, 0.17)
+                    Text {
+                        id: dateCaption
+                        objectName: "desktop-clock-date"
+                        anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+                        text: desktopTime.snapshot.date || ""
+                        color: root.ink
+                        font.family: root.uiFont
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
                 }
             }
         }
@@ -581,6 +595,7 @@ ShellRoot {
         visible: notificationSource.toast !== null
         screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) || Quickshell.screens[0]
         theme: controlCenter
+        light: root.light
         notification: notificationSource.toast
         position: root.preferences.notifications?.position || "top-right"
         barVisible: root.barVisible
@@ -856,23 +871,23 @@ ShellRoot {
         screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) || Quickshell.screens[0]
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: "archsetup-overlay"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-        color: root.page === "session" ? Qt.rgba(root.surface.r, root.surface.g, root.surface.b, 0.97) : "#99000000"
-        MouseArea { anchors.fill: parent; onClicked: root.page = "" }
+        color: "transparent"
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: root.page = "" }
         SessionMenu {
             id: sessionMenu
             anchors.fill: parent
             visible: root.page === "session"
             uiFont: root.uiFont
-            fontSize: root.preferences.controlFontSize || 12
             textColor: root.ink
             light: root.light
-            tileColor: root.palette.primaryContainer || root.raised
-            selectionColor: root.accent
-            selectedTextColor: root.accentText
-            labelColor: root.raised
-            labelTextColor: root.ink
+            surface: root.surface
+            raised: root.raised
+            muted: root.muted
+            accent: root.accent
+            accentText: root.accentText
             reducedMotion: root.preferences.reducedMotion === true
             canFirmwareSetup: root.status.canFirmwareSetup === true
             onCancelled: root.page = ""
@@ -882,36 +897,60 @@ ShellRoot {
                 else root.action(action === "poweroff" ? "poweroff-confirmed" : action);
             }
         }
-        Rectangle {
+        FocusScope {
+            id: panelContent
             visible: root.page === "media"
-            width: Math.min(parent.width - 48, 540)
-            height: Math.min(parent.height - 80, 560)
-            anchors.centerIn: parent; radius: 24; color: root.surface
-            // Consume clicks inside the surface so only the backdrop dismisses it.
-            MouseArea { anchors.fill: parent }
+            width: Math.max(0, Math.min(parent.width - 24, 460))
+            height: Math.max(0, Math.min(parent.height - 24, mediaContent.implicitHeight + 28))
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: Math.max(12, Math.min(parent.height * 0.22, parent.height - height - 12))
+            Keys.onEscapePressed: root.page = ""
+            MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
+            PaletteBackground {
+                anchors.fill: parent
+                surface: root.surface
+                ink: root.ink
+                accent: root.accent
+                light: root.light
+            }
             ColumnLayout {
-                anchors.fill: parent; anchors.margins: 24; spacing: 14
+                id: mediaContent
+                anchors.fill: parent; anchors.margins: 14; spacing: 9
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { text: "Media"; color: root.ink; font.family: root.uiFont; font.pixelSize: 24; Layout.fillWidth: true }
+                    Text { text: "Media"; color: root.ink; font.family: root.uiFont; font.pixelSize: 19; font.weight: Font.DemiBold; Layout.fillWidth: true }
                     Chip { text: "Close"; onClicked: root.page = "" }
                 }
-                Item {
-                    id: panelContent
-                    Layout.fillWidth: true; Layout.fillHeight: true
-                    focus: overlay.visible
-                    Keys.onEscapePressed: root.page = ""
-                    ColumnLayout {
-                        anchors.fill: parent
-                        spacing: 16
-                        Text { text: root.status.media || "Nothing playing"; textFormat: Text.PlainText; color: root.ink; font.family: root.uiFont; font.pixelSize: 20; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                        RowLayout {
-                            Chip { text: "Previous"; onClicked: Quickshell.execDetached(["playerctl", "previous"]) }
-                            Chip { text: "Play / pause"; onClicked: Quickshell.execDetached(["playerctl", "play-pause"]) }
-                            Chip { text: "Next"; onClicked: Quickshell.execDetached(["playerctl", "next"]) }
+                Text {
+                    Layout.fillWidth: true
+                    leftPadding: 8; rightPadding: 8; topPadding: 7; bottomPadding: 7
+                    text: root.status.media || "Nothing playing"
+                    textFormat: Text.PlainText
+                    color: root.status.media ? root.ink : root.muted
+                    font.family: root.uiFont
+                    font.pixelSize: 14
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Repeater {
+                        model: [
+                            {label: "Previous", action: "previous"},
+                            {label: "Play / pause", action: "play-pause"},
+                            {label: "Next", action: "next"},
+                            {label: "Audio devices", action: "audio"}
+                        ]
+                        Chip {
+                            required property var modelData
+                            text: modelData.label
+                            onClicked: {
+                                if (modelData.action === "audio") root.action("audio");
+                                else Quickshell.execDetached(["playerctl", modelData.action]);
+                            }
                         }
-                        Chip { text: "Audio devices"; onClicked: root.action("audio") }
-                        Item { Layout.fillHeight: true }
                     }
                 }
             }
@@ -923,36 +962,53 @@ ShellRoot {
         screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) || Quickshell.screens[0]
         anchors { bottom: true; left: true; right: true }
         implicitHeight: 250
-        color: root.surface
+        color: "transparent"
         WlrLayershell.namespace: "archsetup-keyboard"
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        ColumnLayout {
-            anchors.fill: parent; anchors.margins: 12; spacing: 5
-            RowLayout {
-                Text { text: "Keyboard"; color: root.ink; font.family: root.uiFont; Layout.fillWidth: true }
-                Chip { text: "Close"; onClicked: root.keyboardVisible = false }
-            }
-            Repeater {
-                model: [
-                    ["Escape", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "minus", "equal", "BackSpace"],
-                    ["Tab", "q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "bracketleft", "bracketright"],
-                    ["a", "s", "d", "f", "g", "h", "j", "k", "l", "semicolon", "apostrophe", "Return"],
-                    ["Shift", "z", "x", "c", "v", "b", "n", "m", "comma", "period", "slash", "Ctrl"],
-                    ["Left", "Down", "space", "Up", "Right"]
-                ]
+        PaletteBackground {
+            id: keyboardCard
+            readonly property bool compact: width < 470
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 }
+            width: Math.max(0, Math.min(960, parent.width - 24))
+            height: parent.height - 12
+            radius: 20
+            surface: root.surface
+            ink: root.ink
+            accent: root.accent
+            light: root.light
+            ColumnLayout {
+                anchors.fill: parent; anchors.margins: keyboardCard.compact ? 8 : 12; spacing: 5
                 RowLayout {
-                    required property var modelData
-                    Layout.fillWidth: true; spacing: 4
-                    Repeater {
-                        model: parent.modelData
-                        Chip {
-                            required property string modelData
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 22
-                            text: ({minus: "−", equal: "=", bracketleft: "[", bracketright: "]", semicolon: ";", apostrophe: "'", comma: ",", period: ".", slash: "/", space: "Space", Return: "Enter", BackSpace: "⌫"})[modelData] || (root.keyboardShift && modelData.length === 1 ? modelData.toUpperCase() : modelData)
-                            selected: modelData === "Shift" && root.keyboardShift || modelData === "Ctrl" && root.keyboardControl
-                            onClicked: root.typeKey(modelData)
+                    Layout.fillWidth: true
+                    Text { text: "Keyboard"; color: root.ink; font.family: root.uiFont; font.pixelSize: 17; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                    Chip { text: "Close"; onClicked: root.keyboardVisible = false }
+                }
+                Repeater {
+                    model: [
+                        ["Escape", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "minus", "equal", "BackSpace"],
+                        ["Tab", "q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "bracketleft", "bracketright"],
+                        ["a", "s", "d", "f", "g", "h", "j", "k", "l", "semicolon", "apostrophe", "Return"],
+                        ["Shift", "z", "x", "c", "v", "b", "n", "m", "comma", "period", "slash", "Ctrl"],
+                        ["Left", "Down", "space", "Up", "Right"]
+                    ]
+                    RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true; spacing: keyboardCard.compact ? 3 : 5
+                        Repeater {
+                            model: parent.modelData
+                            Chip {
+                                required property string modelData
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: modelData === "space" ? 108 : 32
+                                text: ({Escape: keyboardCard.compact ? "Esc" : "Escape", minus: "−", equal: "=", bracketleft: "[", bracketright: "]", semicolon: ";", apostrophe: "'", comma: ",", period: ".", slash: "/", space: "Space", Return: keyboardCard.compact ? "↵" : "Enter", BackSpace: "⌫", Left: "←", Down: "↓", Up: "↑", Right: "→"})[modelData]
+                                    || (root.keyboardShift && modelData.length === 1 ? modelData.toUpperCase() : modelData)
+                                Accessible.name: modelData
+                                Accessible.selected: selected
+                                selected: modelData === "Shift" && root.keyboardShift || modelData === "Ctrl" && root.keyboardControl
+                                onClicked: root.typeKey(modelData)
+                            }
                         }
                     }
                 }

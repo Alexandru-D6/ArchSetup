@@ -17,7 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from desktop_settings import atomic_text, clock_snapshot, effective_preferences
+from desktop_settings import atomic_text, clock_snapshot, effective_preferences, lock_palette
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -49,7 +49,7 @@ def control_font_size():
 
 
 def lock_clock_image(now=None):
-    """Blue cookie dial with hollow hours, pink minutes and separate day/month badges."""
+    """Draw the themed lock dial with hollow hours and separate day and month badges."""
     from PIL import Image, ImageDraw, ImageFont
     now = now or datetime.fromisoformat(clock_snapshot()['iso'])
     scale = 3
@@ -57,8 +57,9 @@ def lock_clock_image(now=None):
     draw = ImageDraw.Draw(image)
     regular = font_file()
     bold = font_file(':weight=bold')
-    face, marks, digits = '#1d438f', '#3357a0', '#6f8bcd'
-    hour, minute = '#b2c5ff', '#e4b7f3'
+    palette = lock_palette(ROOT)
+    face, marks, digits = palette['primaryContainer'], palette['muted'], palette['clockText']
+    hour, minute = palette['accent'], palette['tertiary']
     cx, cy = 123, 132
     def point(x, y):
         return round(x * scale), round(y * scale)
@@ -102,15 +103,15 @@ def lock_clock_image(now=None):
     for index in range(5):
         angle = -math.pi / 2 + index * math.tau / 5
         badge.append((40 + 26 * math.cos(angle), 50 + 26 * math.sin(angle)))
-    draw.polygon([point(*vertex) for vertex in badge], fill='#5d386b')
-    draw.line([point(*vertex) for vertex in badge + badge[:1]], fill='#5d386b', width=10 * scale)
+    draw.polygon([point(*vertex) for vertex in badge], fill=palette['raised'])
+    draw.line([point(*vertex) for vertex in badge + badge[:1]], fill=palette['raised'], width=10 * scale)
     for vertex in badge:
-        ellipse(*vertex, 5, '#5d386b')
+        ellipse(*vertex, 5, palette['raised'])
     draw.text(point(40, 50), str(now.day), font=ImageFont.truetype(bold, 28 * scale),
-              fill='#f3d9ff', anchor='mm')
-    ellipse(206, 214, 31, '#304578')
+              fill=palette['ink'], anchor='mm')
+    ellipse(206, 214, 31, palette['accent'])
     draw.text(point(206, 214), str(now.month), font=ImageFont.truetype(regular, 28 * scale),
-              fill='#dce3ff', anchor='mm')
+              fill=palette['onAccent'], anchor='mm')
     output = save_image(image, 'lock-clock.png')
     atomic_text(ROOT / 'theme/lock-clock.json', json.dumps(clock_snapshot(zone=getattr(now.tzinfo, 'key', None), now=now)) + '\n')
     return output
@@ -217,7 +218,7 @@ shape {{
     monitor =
     size = {width}, 50
     color = rgba(292332ff)
-    rounding = 25
+    rounding = 14
     border_size = 1
     border_color = rgba(45404fff)
     position = -270, 20

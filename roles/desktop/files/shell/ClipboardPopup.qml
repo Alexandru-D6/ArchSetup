@@ -1,3 +1,4 @@
+//@ pragma Env QT_QUICK_CONTROLS_STYLE=Basic
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
@@ -31,12 +32,13 @@ ShellRoot {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
         onVisibleChanged: if (visible) menu.focusSearch()
-        MouseArea { anchors.fill: parent; onClicked: Qt.quit() }
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: Qt.quit() }
         MouseArea {
-            anchors.centerIn: parent
-            width: Math.min(menu.implicitWidth, panel.width - 16)
-            height: Math.min(menu.implicitHeight, panel.height - 16)
-            onClicked: mouse => mouse.accepted = true
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.max(0, Math.min(menu.implicitWidth, panel.width - 24))
+            height: Math.max(0, Math.min(menu.implicitHeight, panel.height - 24))
+            y: Math.max(12, Math.min(panel.height * 0.22, panel.height - height - 12))
+            acceptedButtons: Qt.AllButtons
             ClipboardMenu {
                 id: menu
                 anchors.fill: parent

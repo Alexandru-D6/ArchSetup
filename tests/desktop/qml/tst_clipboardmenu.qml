@@ -11,7 +11,7 @@ Item {
         id: menu
         anchors.fill: parent
         uiFont: "DejaVu Sans"
-        theme: ({surface: "#fff8f9", ink: "#3d2c32", accent: "#bd0056", onAccent: "white", muted: "#6f535e"})
+        theme: ({surface: "#fff8f9", raised: "#ffe7eb", ink: "#3d2c32", accent: "#bd0056", onAccent: "white", muted: "#6f535e"})
         entries: [
             {id: "5", label: "Newest text", thumbnail: ""},
             {id: "4", label: "", thumbnail: fixture.thumbnail},

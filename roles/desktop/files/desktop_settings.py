@@ -256,6 +256,22 @@ def placement_rect(position, width, height, widget_width, widget_height, margins
     return round(min(maximum_x, max(left, x))), round(min(maximum_y, max(top, y)))
 
 
+def lock_palette(root):
+    defaults = {
+        'surface': '#21161c', 'raised': '#35242c', 'ink': '#f9e2e8', 'muted': '#d7b9c4',
+        'outline': '#a57d8b', 'accent': '#ffb1c8', 'onAccent': '#56122e',
+        'primaryContainer': '#653244', 'clockText': '#d091a8', 'tertiary': '#efb6ad',
+    }
+    try:
+        palette = json.loads((root / 'theme/palette.json').read_text())
+    except (OSError, ValueError):
+        return defaults
+    if isinstance(palette, dict):
+        defaults.update({key: value for key, value in palette.items() if key in defaults
+                         and isinstance(value, str) and re.fullmatch(r'#[0-9a-fA-F]{6}', value)})
+    return defaults
+
+
 def native_clock(root, preferences, monitors):
     """Hyprlock uses bottom-up offsets; monitor dimensions are logical pixels."""
     position = preferences.get('clockPlacement', {}).get('lockScreen')
@@ -263,6 +279,9 @@ def native_clock(root, preferences, monitors):
     font = preferences.get('font', 'DejaVu Sans')
     points = int(preferences.get('controlFontSize', 12))
     line = math.ceil(points * 4 / 3 * 1.3)
+    caption_height = line * 2 + 18
+    caption = 12 + caption_height
+    colors = {key: value[1:] for key, value in lock_palette(root).items()}
     for monitor in monitors:
         name = monitor.get('name', '')
         if not re.fullmatch(r'[A-Za-z0-9_.:-]+', name):
@@ -271,7 +290,6 @@ def native_clock(root, preferences, monitors):
         width, height = monitor['width'] / scale, monitor['height'] / scale
         if monitor.get('transform', 0) % 2:
             width, height = height, width
-        caption = 20 + line * 2 + 8
         if height - 64 - 140 <= caption + 4 or width <= 32:
             continue
         image_width = max(1, min(250, width * 0.4, height * 0.45, (height - 64 - 140 - caption) * 250 / 260))
@@ -294,18 +312,34 @@ def native_clock(root, preferences, monitors):
     zindex = 1
 }}
 ''')
-        for text, y in [('Locked', top + image_height + 20),
-                        (f'cmd[update:1000] "{root}/bin/desktop-settings" date', top + image_height + 20 + line + 8)]:
-            blocks.append(f'''label {{
+        caption_top = top + image_height + 12
+        caption_x = round(left + group_width / 2 - width / 2)
+        blocks.append(f'''shape {{
     monitor = {name}
-    text = {text}
-    color = rgba(f0eaffff)
-    font_size = {points}
-    font_family = {font}
-    position = {round(left + group_width / 2 - width / 2)}, {-round(y)}
+    size = {round(group_width)}, {caption_height}
+    color = rgba({colors['raised']}ff)
+    rounding = 14
+    border_size = 1
+    border_color = rgba({colors['outline']}ff)
+    position = {caption_x}, {-round(caption_top)}
     halign = center
     valign = top
     zindex = 1
+}}
+''')
+        for text, color, y in [('Locked', colors['ink'], caption_top + 7),
+                               (f'cmd[update:1000] "{root}/bin/desktop-settings" date',
+                                colors['muted'], caption_top + line + 10)]:
+            blocks.append(f'''label {{
+    monitor = {name}
+    text = {text}
+    color = rgba({color}ff)
+    font_size = {points}
+    font_family = {font}
+    position = {caption_x}, {-round(y)}
+    halign = center
+    valign = top
+    zindex = 2
 }}
 ''')
     return ''.join(blocks)

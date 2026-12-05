@@ -8,6 +8,7 @@ import operator
 import json
 import os
 import random
+import re
 import select
 import signal
 import shutil
@@ -156,7 +157,11 @@ def refresh_theme(state):
     state['accent'] = palette['accent']
     colors = {original: palette[token].removeprefix('#') for original, token in {
         '191620': 'surface', '292332': 'raised', 'eae0f5': 'ink',
-        '45404f': 'outline', 'c4a7e7': 'accent', 'ffffff': 'onAccent'}.items()}
+        '45404f': 'outline', 'c4a7e7': 'accent', 'ffffff': 'onAccent', '8c8497': 'muted'}.items()}
+    # Match the shell's tinted selection and retain the primary text color.
+    raised, accent = bytes.fromhex(colors['292332']), bytes.fromhex(colors['c4a7e7'])
+    colors['423240'] = bytes(round(base * 0.78 + highlight * 0.22) for base, highlight in zip(raised, accent)).hex()
+    tokens = re.compile('|'.join(colors))
     folder = ROOT / 'theme'
     folder.mkdir(exist_ok=True)
     atomic_write(folder / 'palette.json', json.dumps(palette) + '\n')
@@ -172,8 +177,7 @@ def refresh_theme(state):
             if name in ('hyprlock.conf', 'lock-power.conf', 'lock-identity.conf') and line.partition('=')[0].strip() not in (
                     'color', 'border_color', 'outer_color', 'inner_color', 'font_color'):
                 continue
-            for original, replacement in colors.items(): line = line.replace(original, replacement)
-            lines[index] = line
+            lines[index] = tokens.sub(lambda match: colors[match[0]], line)
         content = ''.join(lines)
         if name == 'hyprlock.conf' and 'lock-identity.conf' in configurations:
             content = content.replace(str(ROOT / 'lock-identity.conf'), str(folder / 'lock-identity.conf'))

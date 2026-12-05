@@ -11,7 +11,7 @@
       [terminal]
       vt = 1
       [default_session]
-      command = "tuigreet --time --remember --cmd /usr/local/bin/archsetup-session"
+      command = "tuigreet --time --remember --theme 'container=black;border=magenta;text=white;prompt=lightmagenta;input=white;time=gray;action=gray;button=lightmagenta' --cmd /usr/local/bin/archsetup-session"
       user = "greeter"
       {% if archsetup_desktop_autologin_locked | bool %}
       [initial_session]

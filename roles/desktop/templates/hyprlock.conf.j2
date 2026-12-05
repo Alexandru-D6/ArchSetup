@@ -21,7 +21,7 @@ animations {
 background {
     monitor =
     path = {{ desktop_root }}/assets/lock-wallpaper.jpg
-    color = rgba(0b1422ff)
+    color = rgba(191620ff)
     blur_passes = 0
     noise = 0
     contrast = 1
@@ -31,7 +31,7 @@ background {
 shape {
     monitor =
     size = 100%, 100%
-    color = rgba(07112026)
+    color = rgba(19162038)
     rounding = 0
     border_size = 0
     position = 0, 0
@@ -39,6 +39,7 @@ shape {
     valign = center
     zindex = 0
 }
+{% set caption_line = ((archsetup_desktop_control_font_size | int) * 4 / 3 * 1.3) | round(0, 'ceil') | int %}
 # archsetup-lock-clock-start
 image {
     monitor =
@@ -55,27 +56,39 @@ image {
     valign = center
     zindex = 1
 }
-label {
+shape {
     monitor =
-    text = Locked
-    color = rgba(f0eaffff)
-    font_size = {{ archsetup_desktop_control_font_size | int }}
-    font_family = {{ archsetup_desktop_font }}
-    position = 0, -160
+    size = 300, {{ caption_line * 2 + 18 }}
+    color = rgba(292332ff)
+    rounding = 14
+    border_size = 1
+    border_color = rgba(45404fff)
+    position = 0, {{ -(142 + caption_line + 9) }}
     halign = center
     valign = center
     zindex = 1
 }
 label {
     monitor =
-    text = cmd[update:1000] "{{ desktop_root }}/bin/desktop-settings" date
-    color = rgba(f0eaffff)
+    text = Locked
+    color = rgba(eae0f5ff)
     font_size = {{ archsetup_desktop_control_font_size | int }}
     font_family = {{ archsetup_desktop_font }}
-    position = 0, -188
+    position = 0, {{ -(142 + 7 + caption_line // 2) }}
     halign = center
     valign = center
-    zindex = 1
+    zindex = 2
+}
+label {
+    monitor =
+    text = cmd[update:1000] "{{ desktop_root }}/bin/desktop-settings" date
+    color = rgba(8c8497ff)
+    font_size = {{ archsetup_desktop_control_font_size | int }}
+    font_family = {{ archsetup_desktop_font }}
+    position = 0, {{ -(142 + 10 + caption_line + caption_line // 2) }}
+    halign = center
+    valign = center
+    zindex = 2
 }
 # archsetup-lock-clock-end
 # A measured native label reacts to Wayland layout changes without image polling.
@@ -88,13 +101,13 @@ input-field {
     dots_size = 0.18
     dots_spacing = 0.25
     outer_color = rgba(45404fff)
-    inner_color = rgba(292332ff)
+    inner_color = rgba(191620ff)
     font_color = rgba(eae0f5ff)
     # Hyprlock sizes input text from the field height; markup fixes its point size.
     placeholder_text = <span size="{{ (archsetup_desktop_control_font_size | int) * 1024 }}">Enter password</span>
     fail_text = <span size="{{ (archsetup_desktop_control_font_size | int) * 1024 }}">Authentication failed</span>
     font_family = {{ archsetup_desktop_font }}
-    rounding = 25
+    rounding = 14
     position = 0, 20
     halign = center
     valign = bottom

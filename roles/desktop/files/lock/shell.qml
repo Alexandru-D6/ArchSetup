@@ -127,9 +127,11 @@ ShellRoot {
                 controls.fontSize: root.preferences.controlFontSize || 12
                 controls.reducedMotion: root.preferences.reducedMotion || false
                 controls.powerActionsEnabled: root.preferences.lockPowerRequiresAuth === false
-                controls.surface: root.palette.raised || "#292332"
-                controls.ink: root.palette.ink || "#eae0f5"
-                controls.outline: root.palette.outline || "#45404f"
+                controls.surface: root.palette.surface || "#21161c"
+                controls.raised: root.palette.raised || "#35242c"
+                controls.ink: root.palette.ink || "#f9e2e8"
+                controls.muted: root.palette.muted || "#d7b9c4"
+                controls.outline: root.palette.outline || "#a57d8b"
                 controls.busy: auth.busy
                 controls.message: auth.message
                 controls.prompt: auth.prompt

@@ -94,8 +94,8 @@ hl.window_rule({
     suppress_event = "maximize fullscreen",
 })
 hl.layer_rule({
-    name = "archsetup-search-glass",
-    match = { namespace = "^archsetup-search$" },
+    name = "archsetup-popup-glass",
+    match = { namespace = "^(archsetup-(search|overlay|keyboard|notification|popup-[0-9a-f]{16})|swaync-notification-window)$" },
     blur = true,
     ignore_alpha = 0.1,
 })

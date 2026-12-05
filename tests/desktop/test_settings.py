@@ -229,7 +229,7 @@ class SettingsTests(unittest.TestCase):
                 with self.subTest(monitor=monitor, position=position):
                     native = settings.native_clock(self.profile, {'clockPlacement': {'lockScreen': position}}, [monitor])
                     self.assertIn('monitor = DP-1', native)
-                    self.assertEqual(native.count('valign = top'), 3)
+                    self.assertEqual(native.count('valign = top'), 4)
                     self.assertIn('/bin/desktop-settings" date', native)
                     width, height = monitor['width'] / monitor['scale'], monitor['height'] / monitor['scale']
                     if monitor['transform'] % 2: width, height = height, width
@@ -238,7 +238,12 @@ class SettingsTests(unittest.TestCase):
                     self.assertGreaterEqual(x, 16)
                     self.assertGreaterEqual(-y, 64)
                     self.assertLessEqual(x + size, width - 16)
-                    self.assertLessEqual(-y + size * 260 / 250 + 70, height - 140 + 2)
+                    caption = native.split('shape {', 1)[1]
+                    card_width, card_height = map(int, caption.split('size = ')[1].splitlines()[0].split(','))
+                    card_x, card_y = map(int, caption.split('position = ')[1].splitlines()[0].split(','))
+                    self.assertGreaterEqual(width / 2 + card_x - card_width / 2, 15)
+                    self.assertLessEqual(width / 2 + card_x + card_width / 2, width - 15)
+                    self.assertLessEqual(-card_y + card_height, height - 140 + 1)
 
     def test_monitor_query_failure_uses_the_lock_launchers_existing_fallback(self):
         preferences = settings.effective_preferences(self.profile)

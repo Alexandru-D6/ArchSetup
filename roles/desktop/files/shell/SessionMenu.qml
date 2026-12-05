@@ -6,7 +6,6 @@ import QtQuick.Layouts
 FocusScope {
     id: menu
     property string uiFont: "DejaVu Sans"
-    property int fontSize: 12
     property color textColor: light ? "#3d2c32" : "#f9e2e8"
     property bool light: false
     property bool reducedMotion: false
@@ -15,12 +14,13 @@ FocusScope {
     property bool committed: false
     property point pointerPosition: Qt.point(-1, -1)
     readonly property string selectedAction: choices[selectedIndex].action
-    readonly property real tileSize: Math.max(40, Math.min(96, (width - 84) / 4, (height - 160) / 2))
-    property color tileColor: light ? "#ffc5c3" : "#653244"
-    property color selectionColor: light ? "#bd0056" : "#ffb1c8"
-    property color selectedTextColor: light ? "#ffffff" : "#56122e"
-    property color labelColor: light ? "#ffe7eb" : "#35242c"
-    property color labelTextColor: textColor
+    readonly property bool compact: width < 470 || height < 300
+    readonly property int columns: compact ? 2 : 4
+    property color surface: light ? "#fff8f9" : "#21161c"
+    property color raised: light ? "#ffe7eb" : "#35242c"
+    property color muted: light ? "#6f535e" : "#d7b9c4"
+    property color accent: light ? "#bd0056" : "#ffb1c8"
+    property color accentText: light ? "#ffffff" : "#56122e"
     readonly property var choices: [
         {action: "lock", label: "Lock", enabled: true},
         {action: "suspend", label: "Suspend", enabled: true},
@@ -86,7 +86,8 @@ FocusScope {
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Left) move(-1);
         else if (event.key === Qt.Key_Right) move(1);
-        else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) move(4);
+        else if (event.key === Qt.Key_Up) move(-columns);
+        else if (event.key === Qt.Key_Down) move(columns);
         else if (event.key === Qt.Key_Tab) move(event.modifiers & Qt.ShiftModifier ? -1 : 1);
         else if (event.key === Qt.Key_Backtab) move(-1);
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
@@ -98,92 +99,124 @@ FocusScope {
 
     MouseArea {
         anchors.fill: parent
-        onClicked: menu.cancel()
+        acceptedButtons: Qt.AllButtons
+        onPressed: menu.cancel()
     }
-    ColumnLayout {
-        anchors.centerIn: parent
-        spacing: 12
-        ColumnLayout {
-            Layout.alignment: Qt.AlignHCenter
-            spacing: 2
-            Text {
-                text: "Session"
-                color: menu.textColor
-                font.family: menu.uiFont
-                font.pointSize: menu.fontSize
-                font.weight: Font.Medium
-                Layout.alignment: Qt.AlignHCenter
-            }
-            Text {
-                text: "Arrow keys to navigate, Enter to select\nEsc or click the background to cancel"
-                color: menu.textColor
-                font.family: menu.uiFont
-                font.pointSize: menu.fontSize
-                horizontalAlignment: Text.AlignHCenter
-                Layout.alignment: Qt.AlignHCenter
-            }
+    Item {
+        width: Math.max(0, Math.min(menu.width - 24, 548))
+        height: Math.max(0, Math.min(menu.height - 24, menu.compact ? 316 : 262))
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.max(12, Math.min(menu.height * 0.22, menu.height - height - 12))
+
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
+        PaletteBackground {
+            anchors.fill: parent
+            surface: menu.surface
+            ink: menu.textColor
+            accent: menu.accent
+            light: menu.light
         }
-        GridLayout {
-            columns: 4
-            rowSpacing: 12
-            columnSpacing: 12
-            Layout.alignment: Qt.AlignHCenter
-            Repeater {
-                id: tiles
-                model: menu.choices
-                Button {
-                    id: tile
-                    required property var modelData
-                    required property int index
-                    readonly property bool selected: menu.selectedIndex === index
-                    objectName: "session-" + modelData.action
-                    Layout.preferredWidth: menu.tileSize
-                    Layout.preferredHeight: menu.tileSize
-                    padding: 0
-                    enabled: modelData.enabled
-                    opacity: enabled ? 1 : 0.35
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 14
+            spacing: 9
+
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: "Session"
+                    color: menu.textColor
+                    font.family: menu.uiFont
+                    font.pixelSize: 19
+                    font.weight: Font.DemiBold
+                }
+                SettingsButton {
+                    theme: menu
+                    text: "Close"
+                    padding: 6
+                    implicitHeight: 30
                     focusPolicy: Qt.NoFocus
-                    hoverEnabled: true
-                    Accessible.name: modelData.label
-                    Accessible.description: modelData.action === "firmware-setup" && !enabled ? "BIOS / UEFI access is unavailable on this machine" : ""
-                    onClicked: menu.activate(index)
-                    background: Rectangle {
-                        color: tile.selected ? menu.selectionColor : menu.tileColor
-                        radius: tile.selected ? width / 2 : width / 4
-                        Behavior on radius { NumberAnimation { duration: menu.reducedMotion ? 0 : 120 } }
-                    }
-                    contentItem: Item {
-                        SessionIcon {
-                            objectName: "session-icon"
-                            anchors.centerIn: parent
-                            width: Math.min(36, menu.tileSize * 0.45)
-                            height: width
-                            name: tile.modelData.action
-                            color: tile.selected ? menu.selectedTextColor : menu.textColor
-                        }
-                    }
-                    ToolTip {
-                        visible: tile.hovered && !tile.enabled
-                        text: "BIOS / UEFI access is unavailable on this machine"
-                        font.family: menu.uiFont
-                        font.pointSize: menu.fontSize
-                    }
+                    onClicked: menu.cancel()
                 }
             }
-        }
-        Rectangle {
-            Layout.alignment: Qt.AlignHCenter
-            implicitWidth: selectionLabel.implicitWidth + 28
-            implicitHeight: 32
-            radius: height / 2
-            color: menu.labelColor
-            Text {
-                id: selectionLabel
-                anchors.centerIn: parent
-                text: menu.choices[menu.selectedIndex].label
-                color: menu.labelTextColor
-                font.family: menu.uiFont
-                font.pointSize: menu.fontSize
+
+            GridLayout {
+                columns: menu.columns
+                rowSpacing: 6
+                columnSpacing: 6
+                uniformCellWidths: true
+                uniformCellHeights: true
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Repeater {
+                    id: tiles
+                    model: menu.choices
+                    Button {
+                        id: tile
+                        required property var modelData
+                        required property int index
+                        readonly property bool selected: menu.selectedIndex === index
+                        objectName: "session-" + modelData.action
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.minimumWidth: 0
+                        Layout.minimumHeight: 22
+                        padding: menu.compact ? 4 : 7
+                        enabled: modelData.enabled
+                        opacity: enabled ? 1 : 0.58
+                        focusPolicy: Qt.NoFocus
+                        hoverEnabled: true
+                        Accessible.name: modelData.label
+                        Accessible.selected: selected
+                        Accessible.description: enabled ? "" : "BIOS / UEFI access is unavailable on this machine"
+                        onClicked: menu.activate(index)
+                        background: Rectangle {
+                            color: tile.selected ? Qt.alpha(menu.accent, 0.22)
+                                : Qt.alpha(menu.raised, tile.hovered ? 0.8 : 0.55)
+                            radius: 11
+                            border.width: 1
+                            border.color: tile.selected ? menu.accent : Qt.alpha(menu.textColor, 0.17)
+                            Behavior on color {
+                                enabled: !menu.reducedMotion
+                                ColorAnimation { duration: 110 }
+                            }
+                        }
+                        contentItem: GridLayout {
+                            columns: menu.compact ? 2 : 1
+                            columnSpacing: 6
+                            rowSpacing: 5
+                            Rectangle {
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredWidth: menu.compact ? 24 : 34
+                                Layout.preferredHeight: Layout.preferredWidth
+                                radius: 8
+                                color: tile.selected ? menu.accent : Qt.alpha(menu.raised, 0.7)
+                                SessionIcon {
+                                    objectName: "session-icon"
+                                    anchors.centerIn: parent
+                                    width: menu.compact ? 17 : 23
+                                    height: width
+                                    name: tile.modelData.action
+                                    color: tile.selected ? menu.accentText : menu.textColor
+                                }
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                text: tile.modelData.label
+                                color: tile.enabled ? menu.textColor : menu.muted
+                                font.family: menu.uiFont
+                                font.pixelSize: menu.compact ? 11 : 13
+                                font.weight: Font.DemiBold
+                                horizontalAlignment: menu.compact ? Text.AlignLeft : Text.AlignHCenter
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                }
             }
         }
     }

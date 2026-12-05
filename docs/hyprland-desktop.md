@@ -272,16 +272,18 @@ The default **Rose** color theme follows the supplied reference with warm white
 surfaces, blush and peach-pink controls, raspberry accents and dark rose-brown text.
 It uses the supplied sunset wallpaper, installed system typography and a
 40-pixel top bar with grouped workspace/clock controls, thin window borders,
-5-pixel outer gaps and 18-pixel window corners. A static scalloped clock sits on the desktop and updates
-once per minute. Existing user-selected wallpapers and light/dark choices remain
+5-pixel outer gaps and 18-pixel window corners. The scalloped desktop clock
+updates once per minute and shows the date on an outlined badge. Existing
+user-selected wallpapers and light/dark choices remain
 in `state.json`; selecting the default background restores the supplied image.
 The [session preview](images/desktop-session.png) shows the default Rose palette.
 
-The lock screen uses the same supplied sunset image by default. Later personal
-desktop wallpaper choices leave the lock background unchanged. Its blue scalloped clock has dot markers, stacked hour/minute
-digits, an outlined hour hand, a pink minute hand, a thin second hand, and separate
-day/month badges. A background helper updates it once a second and caches font
-lookups. Quickshell reloads that image asynchronously once per second and keeps
+The lock screen uses its own supplied wallpaper. Personal desktop wallpaper
+choices leave the lock background unchanged. Its scalloped
+clock uses the active palette for its face, hands and day/month badges. A rounded
+card beneath the clock shows the date and lock status. A background helper
+updates the clock once a second and caches font lookups. Quickshell reloads
+that image asynchronously once per second and keeps
 the current frame visible until its replacement is ready. Password input never
 waits for image generation.
 Super+L starts the locker using cached visuals, with fresh images generated
@@ -309,7 +311,8 @@ Image updates never send refresh signals. The Hyprlock fallback keeps its native
 layout labels and image timer, with SIGUSR2 blocked in all its threads to avoid
 that version's unsafe refresh handler.
 
-The bottom toolbar has a compact user/keyboard-layout pill and the password field.
+The bottom toolbar has a compact user and keyboard layout badge and an outlined
+password field.
 By default, `archsetup_desktop_lock_require_auth_for_power: true` hides **Power off**
 and **Reboot** on both the animated lock and native Hyprlock fallback. Unlock first,
 then use the desktop session menu. To permit power actions while locked, set that
@@ -324,10 +327,10 @@ When power actions are allowed, the toolbar includes clickable, text-only button
 Layouts such as US Euro and US AltGr use short names. Password feedback uses randomly selected circles,
 diamonds, triangles, hexagons, clovers and stars. Shapes depend only on the number
 of characters and fresh randomness; existing shapes stay stable while editing.
-The identity pill fits its current content. The password pill stays at 15% of
+The identity badge fits its current content. The password field stays at 15% of
 each screen's width; press Enter to submit, with no separate submit button.
 Power off and Reboot stay 136 and 120 pixels wide, including their Confirm/Cancel
-states. The pills keep 16 pixels of horizontal padding and at least 10 pixels
+states. The controls keep 16 pixels of horizontal padding and at least 10 pixels
 vertically. Long passwords scroll within the field; the toolbar wraps on narrow
 screens. Caps Lock and battery status remain visible. The toolbar is centered,
 20 pixels above the bottom edge;
@@ -444,7 +447,8 @@ monitor. Super+Shift+S and Ctrl+Shift+Print capture a selected region. These sho
 save the PNG in the `Screenshots` subfolder of your Pictures directory. Click the
 screenshot notification or its **Open preview** button to open the image in `imv`
 from the popup or notification history.
-Open clipboard history with Super+V. Text entries use compact rows, and consecutive
+Open clipboard history with Super+V. Its search and selected rows use the same
+styling as desktop search. Text entries use compact rows, and consecutive
 image thumbnails sit side by side, wrapping when the row fills. Use Left and Right
 to move within an image row. Select a thumbnail to copy the original image back to
 the clipboard. Clipboard history also offers an explicit clear action.
@@ -454,13 +458,12 @@ Unicode Emoji 18.0 catalog by category or search by name or emoji. Tab switches
 categories, and the arrow keys move through the grid while the search field is
 focused. Use Shift+Left or Shift+Right to select text in the search field. Click
 an emoji or press Enter to copy the selection to the clipboard.
-The Power button, Ctrl+Alt+Delete and Super+Shift+Escape open a full-screen session
-overlay with a centered two-row icon grid. It offers Lock, Suspend, Log out, Task
-manager, Settings, Shut down, Restart and BIOS / UEFI. Settings is the bottom-left
-tile; BIOS / UEFI is the bottom-right tile and restarts into firmware settings.
-The highlighted tile becomes a circle, with its label beneath the grid. Hover or
-arrow/Tab keys change the selection; click a tile or press Enter/Space to execute
-it. Escape and background clicks dismiss the overlay. BIOS / UEFI is disabled
+The Power button, Ctrl+Alt+Delete and Super+Shift+Escape open the centered
+**Session** menu. Its labeled tiles offer Lock, Suspend, Log out, Task manager,
+Settings, Shut down, Restart and BIOS / UEFI. The grid switches from four columns
+to two on narrow screens. Hover or use the arrow and Tab keys to change the
+highlight, then click a tile or press Enter or Space to run it. Close, Escape
+and background clicks dismiss the menu. BIOS / UEFI is disabled
 when logind reports firmware setup unavailable. Its action uses
 `systemctl reboot --firmware-setup`, as documented in
 [systemd's command reference](https://github.com/systemd/systemd/blob/main/man/systemctl.xml).
@@ -529,8 +532,9 @@ palette. Rose starts in light mode and includes a matching dark variant; the
 in inventory to change the managed default. Explicit theme, light/dark and wallpaper
 choices are stored in user-owned `state.json` and survive Ansible reruns.
 Rose keeps its pink accents with any wallpaper; Material derives an accent from
-the wallpaper. Palettes update the shell, session menu, Fuzzel, Kitty (new windows),
-notification center, window borders and lock-screen controls. Generated files live in
+the wallpaper. Palettes update the shell, Fuzzel, Kitty (new windows), the SwayNC
+fallback, window borders and both lock screens. The console login uses rose-toned
+accents from the terminal palette. Generated files live in
 `theme/`; they are rebuilt from managed base templates and user-owned state. Lua `overrides.lua` beside `hyprland.lua` is also user-owned and loaded last.
 Changing defaults should normally happen in inventory rather than managed files.
 

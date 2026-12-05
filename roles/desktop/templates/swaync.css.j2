@@ -5,9 +5,18 @@
 * { transition-duration: 80ms; transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
 button { transition: background-color 80ms cubic-bezier(0.16, 1, 0.3, 1); }
 {% endif %}
-.control-center, .notification { background: #191620; color: #eae0f5; border-radius: 16px; border: 1px solid #45404f; }
-.notification { padding: 12px; }
-button { background: #292332; color: #eae0f5; border-radius: 12px; }
-button:hover { background: #45404f; }
+.control-center, .notification { background: #191620; color: #eae0f5; border: 1px solid #45404f; }
+.control-center { border-radius: 26px; padding: 14px; }
+.notification { border-radius: 16px; padding: 12px; }
+.floating-notifications .notification:not(.critical) {
+    background: linear-gradient(to bottom, alpha(mix(#191620, #c4a7e7, 0.08), 0.76), alpha(#191620, 0.64));
+}
+.floating-notifications .notification:not(.critical) .notification-default-action {
+    background: transparent;
+}
+button { background: #292332; color: #eae0f5; border-radius: 9px; }
+button:hover { background: #423240; }
 
-label, .summary, .body, .time { color: #eae0f5; }
+label, .summary, .body { color: #eae0f5; }
+.summary { font-weight: 600; }
+.time { color: #8c8497; }

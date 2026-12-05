@@ -8,6 +8,7 @@ Rectangle {
     color: "#fff8f9"
     QtObject {
         id: palette
+        property color surface: "#fff8f9"
         property color raised: "#ffe7eb"
         property color textColor: "#3d2c32"
         property color accent: "#bd0056"
@@ -48,11 +49,13 @@ Rectangle {
             card.notification = {appName: "Battery", summary: "Battery low", body: "20% remaining. Connect your charger soon.",
                 urgency: 1, actions: [], dismiss: () => { dismissed = true; }};
             compare(card.critical, false);
-            compare(card.color, palette.raised);
+            verify(card.translucent);
+            compare(card.color.a, 0);
             card.notification = {appName: "Battery", summary: "Battery critically low",
                 body: "10% remaining. Connect your charger now. The computer will suspend below 3%.",
                 urgency: 2, actions: [], dismiss: () => { dismissed = true; }};
             compare(card.critical, true);
+            verify(!card.translucent);
             compare(card.color, palette.accent);
             compare(card.foreground, palette.accentText);
             waitForRendering(card);

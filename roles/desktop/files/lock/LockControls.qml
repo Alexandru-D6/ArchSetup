@@ -16,12 +16,16 @@ FocusScope {
     property string message: ""
     property string poweroffLabel: "Power off"
     property string rebootLabel: "Reboot"
-    property color surface: "#292332"
-    property color ink: "#eae0f5"
-    property color outline: "#45404f"
+    property color surface: "#21161c"
+    property color raised: "#35242c"
+    property color ink: "#f9e2e8"
+    property color muted: "#d7b9c4"
+    property color outline: "#a57d8b"
+    property color accent: "#ffb1c8"
+    readonly property color insetColor: Qt.tint(surface, Qt.alpha(raised, 0.62))
     readonly property real maximumPillWidth: Math.max(1, width - 32)
     readonly property real pillHeight: Math.max(50, Math.ceil(labelMetrics.height) + 20)
-    implicitHeight: toolbar.height + (notice.visible ? notice.implicitHeight + 12 : 0)
+    implicitHeight: toolbar.height + (noticeFrame.visible ? noticeFrame.height + 8 : 0)
     signal submitted(string response)
     signal powerPressed(string action)
     signal capsLockToggled()
@@ -42,20 +46,30 @@ FocusScope {
         font.family: controls.uiFont
         font.pointSize: controls.fontSize
     }
-    Text {
-        id: notice
+    Rectangle {
+        id: noticeFrame
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: toolbar.top
-        anchors.bottomMargin: 12
-        width: controls.maximumPillWidth
-        text: [controls.message, controls.capsLock ? "Caps Lock is on" : ""].filter(Boolean).join(" · ")
-        textFormat: Text.PlainText
-        visible: text.length > 0
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-        color: "#f0eaff"
-        font.family: controls.uiFont
-        font.pointSize: controls.fontSize
+        anchors.bottomMargin: 8
+        width: Math.min(controls.maximumPillWidth, 460)
+        height: notice.implicitHeight + 12
+        visible: notice.text.length > 0
+        radius: 11
+        color: controls.insetColor
+        border.width: 1
+        border.color: controls.outline
+        Text {
+            id: notice
+            anchors.centerIn: parent
+            width: parent.width - 18
+            text: [controls.message, controls.capsLock ? "Caps Lock is on" : ""].filter(Boolean).join(" · ")
+            textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            color: controls.message ? controls.accent : controls.ink
+            font.family: controls.uiFont
+            font.pointSize: controls.fontSize
+        }
     }
     Flow {
         id: toolbar
@@ -71,8 +85,8 @@ FocusScope {
             objectName: "lock-identity"
             width: identityRow.width + 32
             height: Math.max(50, identityRow.height + 20)
-            radius: height / 2
-            color: controls.surface
+            radius: 14
+            color: controls.insetColor
             border.color: controls.outline
             border.width: 1
             Row {
@@ -90,12 +104,13 @@ FocusScope {
                     color: controls.ink
                     font.family: controls.uiFont
                     font.pointSize: controls.fontSize
+                    font.weight: Font.DemiBold
                 }
                 Text {
                     id: separator
                     anchors.verticalCenter: parent.verticalCenter
                     text: "·"
-                    color: controls.ink
+                    color: controls.muted
                     font: userLabel.font
                 }
                 ScrollingLabel {
@@ -107,7 +122,7 @@ FocusScope {
                     text: controls.layout
                     uiFont: controls.uiFont
                     fontSize: controls.fontSize
-                    color: controls.ink
+                    color: controls.muted
                     reducedMotion: controls.reducedMotion
                 }
             }
@@ -117,10 +132,10 @@ FocusScope {
             objectName: "lock-password-pill"
             width: Math.min(controls.maximumPillWidth, controls.width * 0.15)
             height: controls.pillHeight
-            radius: height / 2
+            radius: 14
             color: controls.surface
-            border.color: controls.outline
-            border.width: 1
+            border.color: input.activeFocus ? controls.accent : controls.outline
+            border.width: input.activeFocus ? 2 : 1
             Item {
                 id: inputArea
                 anchors.left: parent.left
@@ -141,6 +156,7 @@ FocusScope {
                     selectedTextColor: "transparent"
                     cursorVisible: false
                     echoMode: TextInput.Password
+                    Accessible.name: controls.prompt
                     passwordMaskDelay: 0
                     inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                     font.family: controls.uiFont
@@ -157,7 +173,7 @@ FocusScope {
                     visible: input.length === 0
                     text: controls.busy ? "Checking…" : controls.prompt
                     textFormat: Text.PlainText
-                    color: controls.ink
+                    color: controls.muted
                     font: input.font
                     elide: Text.ElideRight
                     verticalAlignment: Text.AlignVCenter
@@ -169,7 +185,7 @@ FocusScope {
                     x: Math.min(0, inputArea.width - input.cursorPosition * (shapeSize + spacing) - 4)
                     height: implicitHeight
                     count: input.length
-                    color: controls.ink
+                    color: controls.accent
                 }
                 Rectangle {
                     visible: input.activeFocus && !controls.busy && input.length > 0
@@ -177,7 +193,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 1
                     height: inputArea.height
-                    color: controls.ink
+                    color: controls.accent
                 }
             }
         }
@@ -195,15 +211,17 @@ FocusScope {
             topPadding: 10
             bottomPadding: 10
             focusPolicy: Qt.NoFocus
+            hoverEnabled: true
             onClicked: {
                 if (controls.powerActionsEnabled) controls.powerPressed(powerAction);
                 controls.focusPassword();
             }
             background: Rectangle {
-                radius: height / 2
-                color: controls.surface
+                radius: 14
+                color: button.text === "Confirm" ? Qt.tint(controls.raised, Qt.alpha(controls.accent, 0.22))
+                    : button.hovered || button.down ? controls.raised : controls.insetColor
                 border.width: 1
-                border.color: controls.outline
+                border.color: button.text === "Confirm" ? controls.accent : controls.outline
             }
             contentItem: Text {
                 objectName: "lock-power-caption"
