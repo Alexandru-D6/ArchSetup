@@ -23,7 +23,8 @@ TIMEZONE_FIELD = 'general.timezone'
 LAYOUTS_FIELD = 'general.keyboard.layouts'
 DESKTOP_FIELD = 'general.clockPlacement.desktop'
 LOCK_FIELD = 'general.clockPlacement.lockScreen'
-FIELDS = {POWER_FIELD, TIMEZONE_FIELD, LAYOUTS_FIELD, DESKTOP_FIELD, LOCK_FIELD, screens.FIELD}
+TASKBAR_FIELD = 'general.taskbarPosition'
+FIELDS = {POWER_FIELD, TIMEZONE_FIELD, LAYOUTS_FIELD, DESKTOP_FIELD, LOCK_FIELD, TASKBAR_FIELD, screens.FIELD}
 NOTIFICATION_DEFAULTS = {'position': 'top-right', 'lowBatteryPercentage': 20,
                          'criticalBatteryPercentage': 10, 'suspendPercentage': 3}
 NOTIFICATION_POSITIONS = ('top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right')
@@ -80,6 +81,8 @@ def documents(root):
     if 'lockPowerRequiresAuth' in general and type(general['lockPowerRequiresAuth']) is not bool:
         raise SettingsError('validation', 'Require unlock must be enabled or disabled.',
                             {POWER_FIELD: 'Choose enabled or disabled.'})
+    if 'taskbarPosition' in general:
+        validate_taskbar_position(general['taskbarPosition'])
     positions = general.get('clockPlacement', {})
     if not isinstance(positions, dict):
         raise SettingsError('schema', 'Invalid clock placement in settings.json.')
@@ -127,6 +130,12 @@ def default_layouts(preferences):
             for index, code in enumerate(preferences.get('keyboardLayouts', 'us').split(','))]
 
 
+def validate_taskbar_position(value):
+    if value not in ('top', 'bottom'):
+        raise SettingsError('validation', 'Choose where to place the taskbar.',
+                            {TASKBAR_FIELD: 'Choose Top or Bottom.'})
+
+
 def validate_position(value, field):
     if value is not None and (not isinstance(value, dict) or set(value) != {'x', 'y'} or any(
             type(number) not in (int, float) or not math.isfinite(number) or not 0 <= number <= 1
@@ -164,6 +173,7 @@ def resolve(preferences, saved):
     effective['keyboardLayouts'] = ','.join(item['layout'] for item in layouts)
     effective['keyboardVariants'] = ','.join(item['variant'] for item in layouts)
     effective['clockPlacement'] = {'desktop': None, 'lockScreen': None, **saved['general'].get('clockPlacement', {})}
+    effective['taskbarPosition'] = saved['general'].get('taskbarPosition', 'top')
     effective['notifications'] = notification_preferences(preferences, saved)
     return effective
 
@@ -197,6 +207,7 @@ def snapshot_from(preferences, saved, observed=None):
     return {'revision': hashlib.sha256(encoded.encode()).hexdigest(),
             'values': {POWER_FIELD: effective['lockPowerRequiresAuth'], TIMEZONE_FIELD: observed['timezone'],
                        DESKTOP_FIELD: effective['clockPlacement']['desktop'], LOCK_FIELD: effective['clockPlacement']['lockScreen'],
+                       TASKBAR_FIELD: effective['taskbarPosition'],
                        LAYOUTS_FIELD: saved['general'].get('keyboard', {}).get('layouts', default_layouts(preferences)),
                        screens.FIELD: screen_state['values'],
                        **{field: effective['notifications'][key] for field, key in NOTIFICATION_FIELDS.items()}},
@@ -363,6 +374,8 @@ def apply(root, revision, changes):
     if POWER_FIELD in changes and type(changes[POWER_FIELD]) is not bool:
         raise SettingsError('validation', 'Require unlock must be enabled or disabled.',
                             {POWER_FIELD: 'Choose enabled or disabled.'})
+    if TASKBAR_FIELD in changes:
+        validate_taskbar_position(changes[TASKBAR_FIELD])
     for field in (DESKTOP_FIELD, LOCK_FIELD):
         if field in changes:
             validate_position(changes[field], field)
@@ -392,6 +405,8 @@ def apply(root, revision, changes):
         for field, value in changes.items():
             if field == POWER_FIELD:
                 general['lockPowerRequiresAuth'] = value
+            elif field == TASKBAR_FIELD:
+                general['taskbarPosition'] = value
             elif field in NOTIFICATION_FIELDS:
                 updated.setdefault('notifications', {})[NOTIFICATION_FIELDS[field]] = value
             elif field in (DESKTOP_FIELD, LOCK_FIELD):

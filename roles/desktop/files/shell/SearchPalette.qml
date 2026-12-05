@@ -47,10 +47,11 @@ FocusScope {
     // key remain visible as shortcut references.
     readonly property var runnableActions: [
         "terminal", "browser", "files", "code-editor", "text-editor", "office",
-        "configuration", "settings", "notifications", "tools", "media", "overview",
+        "configuration", "settings", "notifications", "media", "overview",
         "task-manager", "clipboard", "emoji", "calculator", "audio", "network",
         "bluetooth", "color", "screenshot", "screenshot-full", "screenshot-monitor",
-        "screenshot-save", "screenshot-region-save", "ocr", "theme", "theme-select",
+        "screenshot-save", "screenshot-region-save", "ocr",
+        "record-region", "record-full", "record-full-audio", "record-stop", "theme", "theme-select",
         "wallpaper", "wallpaper-random", "dnd", "lock", "session", "poweroff"
     ]
 
@@ -95,6 +96,14 @@ FocusScope {
             };
         });
     }
+    readonly property var commandItems: [
+        {target: "calculator", title: "Calculator", detail: "Applications"},
+        {target: "office", title: "Office", detail: "Applications"},
+        {target: "theme-select", title: "Color theme", detail: "Appearance"}
+    ].filter(item => !bindings.some(binding => binding.action === item.target)).map(item => ({
+        id: "command:" + item.target, kind: "action", title: item.title,
+        detail: item.detail, target: item.target, searchTerms: item.target
+    }))
     readonly property var fileItems: filePaths.map(path => {
         const directory = path.endsWith("/");
         const name = path.replace(/\/$/, "");
@@ -112,8 +121,9 @@ FocusScope {
         const terms = needle.split(" ").filter(Boolean);
         if (scope === "Files") return fileItems.slice().sort((a, b) => rank(b, needle, terms) - rank(a, needle, terms));
         if (scope === "All" && !query.trim()) return [];
-        const items = scope === "Apps" ? appItems : scope === "Actions" ? shortcutItems
-            : appItems.concat(windowItems, shortcutItems, fileItems);
+        const actions = shortcutItems.concat(commandItems);
+        const items = scope === "Apps" ? appItems : scope === "Actions" ? actions
+            : appItems.concat(windowItems, actions, fileItems);
         let matches = !terms.length ? items : items.map(item => ({item: item, score: rank(item, needle, terms)}))
             .filter(match => match.score >= 0 || match.item.kind === "file")
             .sort((a, b) => b.score - a.score).map(match => match.item);
@@ -387,7 +397,8 @@ FocusScope {
         Text {
             Layout.fillWidth: true
             Layout.leftMargin: 5
-            text: panel.selected?.kind === "calculation" ? "Enter to copy   ·   Esc to close"
+            text: panel.scope === "Actions" && panel.loadError && list.count ? panel.loadError
+                : panel.selected?.kind === "calculation" ? "Enter to copy   ·   Esc to close"
                 : panel.selected?.kind === "action" && panel.selected.target ? "↑ ↓ Select   ·   Enter to run   ·   Tab to change scope"
                 : panel.selected?.target ? "↑ ↓ Select   ·   Enter to open   ·   Tab to change scope"
                 : panel.selected?.kind === "action" ? "↑ ↓ Select   ·   Tab to change scope   ·   Esc to close"

@@ -2,17 +2,16 @@
 
 The managed JSON map supplies both Hyprland bindings and the Actions list in desktop search.
 This list covers the supported non-AI shortcuts from the reference desktop, with
-physical-key/keypad aliases. Existing ArchSetup shortcuts remain compatible.
+physical-key/keypad aliases.
 
-Super+Space and Super+D open desktop search. Maximize uses Super+Alt+D. Super+Equal opens the
-calculator; zoom-in uses Ctrl+Super+Equal. Super+Shift+S saves and copies a selected
+Super+Space opens desktop search. Maximize uses Super+Alt+D. Zoom-in uses
+Ctrl+Super+Equal. Super+Shift+S saves and copies a selected
 region. Ctrl+Super+Shift+S and Print copy a selected region.
 Super+Alt+S moves a window to scratch. Alt+Shift switches keyboard layouts.
 
-Super alone toggles desktop search on release. Repeating clipboard, emoji,
-calculator, or wallpaper picker keys dismisses that menu. Overview, settings,
-utilities, media, and the on-screen
-keyboard also toggle with their opening shortcuts.
+Repeating clipboard, emoji, or wallpaper picker keys dismisses that menu.
+Overview, settings, media, and the on-screen keyboard also toggle with their
+opening shortcuts.
 
 Super+Q and Alt+F4 close the open desktop menu on the focused screen before
 closing an application. Configuration uses its normal Apply/Discard/Stay prompt
@@ -26,15 +25,14 @@ for **Files**, and Ctrl+3 for **Actions**. Use ↑ and ↓ to select, Enter to o
 or run, and Escape or an outside click to dismiss. In **All**, typing an expression
 such as `5 * (3 + 1)` shows a result you can copy with Enter.
 
-**Actions** lists every managed shortcut and its key combination. Search by
+**Actions** lists desktop commands and every managed shortcut. Search by
 action, category, or combination, such as `Super + Shift + S`. Enter runs
 supported desktop actions. Window-management and other compositor bindings
 display their keys for use with the relevant window. The list refreshes when
 the managed shortcut map changes.
 
-Utilities replace the upstream AI
-sidebar. Ctrl+Super+P cycles top/bottom placement of the existing bar; it does not
-load a separate upstream shell. AI summaries, cloud screen translation, Google
+Choose **Top** or **Bottom** under **Configuration → General → Taskbar position**,
+then select **Apply** to save the placement. AI summaries, cloud screen translation, Google
 Lens, developer test notifications and upstream-only workspace grouping helpers
 are omitted. Screenshot/OCR and recording shortcuts never start while locked.
 Media/brightness keys and Super+Shift+L (suspend) remain available while locked.
@@ -73,32 +71,21 @@ Quickshell configuration, not upstream code.
 | Super + Return | Terminal |
 | Super + W | Browser |
 | Super + E | Files |
-| Super + Space / Super + D | Desktop search |
-| Super + equal | Calculator |
-| Super + T | Terminal |
-| Ctrl + Alt + T | Terminal |
+| Super + Space | Desktop search |
 | Super + C | Code editor (VSCodium by default) |
 | Super + X | Text editor |
-| Ctrl + Super + Shift + Alt + W | Office |
 | Ctrl + Super + V | Volume mixer |
 | Super + I | Configuration window |
 | Ctrl + Shift + Escape | Task manager |
-| Super + Super_L | Launcher on left Super release |
-| Super + Super_R | Launcher on right Super release |
 
 ## Shell
 
 | Shortcut | Action |
 | --- | --- |
-| Super + A | Utilities |
-| Super + B | Utilities |
-| Super + O | Utilities |
-| Super + Alt + A | Detach utilities |
 | Super + K | On-screen keyboard |
 | Super + M | Media controls |
 | Super + G | Show / hide desktop clock |
 | Super + J | Show / hide taskbar |
-| Ctrl + Super + P | Top / bottom taskbar |
 | Ctrl + Super + R | Restart this desktop shell |
 | Ctrl + Super + T | Choose wallpaper |
 | Ctrl + Super + Alt + T | Random personal wallpaper |

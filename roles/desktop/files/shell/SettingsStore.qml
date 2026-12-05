@@ -73,6 +73,7 @@ QtObject {
         else if (id === "general.timezone" && (!value || !catalog.timezones.some(item => item.id === value))) errors[id] = "Choose an installed timezone.";
         else if (id.indexOf("general.clockPlacement.") === 0 && value !== null && (!value || ![value.x, value.y].every(number => typeof number === "number" && isFinite(number) && number >= 0 && number <= 1))) errors[id] = "Choose a position between 0% and 100%.";
         else if (id === "general.keyboard.layouts" && !validLayouts(value)) errors[id] = "Choose one to four installed, unique layout/variant pairs.";
+        else if (id === "general.taskbarPosition" && value !== "top" && value !== "bottom") errors[id] = "Choose Top or Bottom.";
         else if (id === "screen.monitors" && (!Array.isArray(value) || !value.length || value.some(item =>
             !item || !isFinite(item.scale) || item.scale < 1 || item.scale > 4 ||
             ![item.x, item.y].every(number => typeof number === "number" && Number.isInteger(number) && Math.abs(number) <= 65535)))) errors[id] = "Choose a valid scale and whole-pixel monitor positions.";

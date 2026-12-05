@@ -370,6 +370,8 @@ else:
         self.assertEqual(search['action'], 'launcher')
         self.assertNotIn((canonical('SUPER + Slash'), False), keys)
         self.assertNotIn((canonical('SUPER + Space'), True), keys)
+        self.assertTrue({'tools', 'detach-tools', 'bar-position'}.isdisjoint(item.get('action') for item in bindings))
+        self.assertNotIn((canonical('CTRL + SUPER + P'), False), keys)
         self.assertIn('kb_options = "grp:alt_shift_toggle"', (self.profile / 'hyprland.lua').read_text())
         self.assertEqual(json.loads((self.profile / 'preferences.json').read_text())['keyboardOptions'],
                          'grp:alt_shift_toggle')

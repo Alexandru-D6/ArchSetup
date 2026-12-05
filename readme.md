@@ -126,7 +126,7 @@ No AUR helper or passwordless sudo is required. The first installation downloads
 the browser archive and needs temporary disk space. Existing Brave is retained;
 Firefox is not uninstalled.
 
-VSCodium is the default code editor for Super+C, the tools menu and editing shortcut
+VSCodium is the default code editor for Super+C, Search Actions and editing shortcut
 configuration. Missing VSCodium uses the same reviewed, pinned AUR build workflow
 (`vscodium-bin`); existing installations are retained. Override
 `archsetup_desktop_code_editor` in your profile to select another installed editor.
@@ -166,7 +166,7 @@ preserves existing keyring contents.
 
 | Shortcut | Action |
 | --- | --- |
-| Super+Space or Super+D | Desktop search and Actions |
+| Super+Space | Desktop search and Actions |
 | Super+W | Brave |
 | Super+C | VSCodium |
 | Super+Tab | Window overview; arrows select, Enter focuses |
@@ -192,6 +192,9 @@ and desktop actions. Type an arithmetic expression to get a result you can
 copy with Enter. Open **Actions** with Ctrl+3 to see the managed keyboard
 shortcuts and search by description, category, or key combination. Escape or
 Super+Space closes the panel.
+
+Open **Configuration → General → Taskbar position** to choose **Top** or
+**Bottom**, then select **Apply**.
 
 The Power button and session shortcuts open a centered icon grid. The shutdown
 shortcut opens it with **Shut down** selected; choose a tile or press Enter to act.

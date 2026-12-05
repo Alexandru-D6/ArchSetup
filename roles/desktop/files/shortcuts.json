@@ -18,13 +18,6 @@
     "category": "Applications"
   },
   {
-    "key": "SUPER + D",
-    "action": "launcher",
-    "description": "Desktop search",
-    "category": "Applications",
-    "dont_inhibit": true
-  },
-  {
     "key": "SUPER + Tab",
     "action": "overview",
     "description": "Window overview",
@@ -399,25 +392,6 @@
     "category": "Media"
   },
   {
-    "key": "SUPER + equal",
-    "action": "calculator",
-    "description": "Calculator",
-    "category": "Applications",
-    "dont_inhibit": true
-  },
-  {
-    "key": "SUPER + T",
-    "description": "Terminal",
-    "category": "Applications",
-    "action": "terminal"
-  },
-  {
-    "key": "CTRL + ALT + T",
-    "description": "Terminal",
-    "category": "Applications",
-    "action": "terminal"
-  },
-  {
     "key": "SUPER + C",
     "description": "Code editor",
     "category": "Applications",
@@ -428,12 +402,6 @@
     "description": "Text editor",
     "category": "Applications",
     "action": "text-editor"
-  },
-  {
-    "key": "CTRL + SUPER + SHIFT + ALT + W",
-    "description": "Office",
-    "category": "Applications",
-    "action": "office"
   },
   {
     "key": "CTRL + SUPER + V",
@@ -453,50 +421,6 @@
     "description": "Task manager",
     "category": "Applications",
     "action": "task-manager"
-  },
-  {
-    "key": "SUPER + SUPER_L",
-    "description": "Launcher on left Super release",
-    "category": "Applications",
-    "release": true,
-    "action": "launcher",
-    "dont_inhibit": true
-  },
-  {
-    "key": "SUPER + SUPER_R",
-    "description": "Launcher on right Super release",
-    "category": "Applications",
-    "release": true,
-    "action": "launcher",
-    "dont_inhibit": true
-  },
-  {
-    "key": "SUPER + A",
-    "description": "Utilities",
-    "category": "Shell",
-    "action": "tools",
-    "dont_inhibit": true
-  },
-  {
-    "key": "SUPER + B",
-    "description": "Utilities",
-    "category": "Shell",
-    "action": "tools",
-    "dont_inhibit": true
-  },
-  {
-    "key": "SUPER + O",
-    "description": "Utilities",
-    "category": "Shell",
-    "action": "tools",
-    "dont_inhibit": true
-  },
-  {
-    "key": "SUPER + ALT + A",
-    "description": "Detach utilities",
-    "category": "Shell",
-    "action": "detach-tools",
-    "dont_inhibit": true
   },
   {
     "key": "SUPER + K",
@@ -523,12 +447,6 @@
     "description": "Show / hide taskbar",
     "category": "Shell",
     "action": "bar"
-  },
-  {
-    "key": "CTRL + SUPER + P",
-    "description": "Top / bottom taskbar",
-    "category": "Shell",
-    "action": "bar-position"
   },
   {
     "key": "CTRL + SUPER + R",
@@ -586,12 +504,6 @@
     "action": "screenshot-region-save"
   },
   {
-    "key": "CTRL + SUPER + SHIFT + S",
-    "description": "Screen snip",
-    "category": "Utilities",
-    "action": "screenshot"
-  },
-  {
     "key": "SUPER + SHIFT + X",
     "description": "Read screen text into clipboard",
     "category": "Utilities",
@@ -599,12 +511,6 @@
   },
   {
     "key": "SUPER + SHIFT + R",
-    "description": "Start / stop region recording",
-    "category": "Utilities",
-    "action": "record-region"
-  },
-  {
-    "key": "SUPER + ALT + R",
     "description": "Start / stop region recording",
     "category": "Utilities",
     "action": "record-region"

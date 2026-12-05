@@ -40,6 +40,7 @@ Rectangle {
                 "general.keyboard.layouts": [{layout: "us", variant: ""}],
                 "general.clockPlacement.desktop": null,
                 "general.clockPlacement.lockScreen": null,
+                "general.taskbarPosition": "top",
                 "notifications.position": "top-right",
                 "notifications.lowBatteryPercentage": 20,
                 "notifications.criticalBatteryPercentage": 10,
@@ -108,7 +109,7 @@ Rectangle {
         }
         function test_search_data() {
             return [
-                {tag: "category", query: " GENERAL ", count: 6},
+                {tag: "category", query: " GENERAL ", count: 7},
                 {tag: "aliases and whitespace", query: "  LOGIN   password ", count: 1},
                 {tag: "multiple terms", query: "lock restart", count: 1},
                 {tag: "no matches", query: "nonexistent", count: 0},
@@ -121,6 +122,21 @@ Rectangle {
             compare(configuration.results.length, data.count);
             compare(control("settings-search-empty").visible, configuration.searching && data.count === 0);
             compare(store.dirty, false);
+        }
+        function test_taskbar_position_search_and_apply() {
+            const field = "general.taskbarPosition";
+            configuration.query = "taskbar position";
+            compare(configuration.results.length, 1);
+            configuration.activateResult(0);
+            const position = control("settings-taskbar-position");
+            tryCompare(position, "activeFocus", true);
+            compare(position.currentValue, "top");
+            keyClick(Qt.Key_End);
+            compare(store.draft[field], "bottom");
+            compare(store.applied[field], "top");
+            click("settings-apply");
+            compare(applyRequest.count, 1);
+            compare(applyRequest.signalArguments[0][0].changes[field], "bottom");
         }
         function test_notification_settings_search_edit_validation_and_revert() {
             configuration.query = "suspend below";

@@ -30,7 +30,7 @@ For a fresh machine, use the official `quickshell` package default instead of
 that host-specific provider override.
 
 The default code editor is VSCodium (`archsetup_desktop_code_editor=codium.desktop`).
-Super+C, the tools menu and the shortcut configuration editor use this selection.
+Super+C, the Code editor action in desktop search, and the shortcut configuration editor use this selection.
 Missing VSCodium is installed from the reviewed AUR `vscodium-bin` revision
 `cb216480bfa3052df6abece2c8637ff5c1d1c18b` (1.143.17232), using the same
 unprivileged makepkg and pacman workflow as Brave. Check mode previews installation;
@@ -380,9 +380,8 @@ Super+Space opens desktop search, where **Actions** shows the managed shortcuts.
 Super+Tab shows windows/workspaces, Super+Comma and Super+N open the control
 center, and Super+L locks. The [complete shortcut reference](desktop-shortcuts.md) lists
 application aliases, relative/keypad workspace controls, window actions, zoom,
-local OCR, recording, shell toggles and VM passthrough. Existing Super+D,
-Super+Equal and Super+Shift+S bindings are retained; their upstream conflicts
-have separate keys. Super+W launches the configured browser without passing a
+local OCR, recording, shell toggles and VM passthrough. Super+Shift+S saves and
+copies a selected region. Super+W launches the configured browser without passing a
 URL. Moving a window to another workspace also switches to that workspace and
 keeps the window focused. This applies to numbered/keypad, relative and scratch
 workspace shortcuts, including the Super+Alt variants. Workspace buttons focus
@@ -405,10 +404,9 @@ The manual recovery command is
 `~/.config/archsetup/bin/desktop-action restart-shell`. Reloading Hyprland alone
 does not restart the shell.
 
-Press Super alone to open the launcher and again to close it; Super+D also toggles
-the launcher. Repeat the opening shortcut to dismiss other desktop panels and
-menus, including clipboard, emoji, calculator, wallpaper selection and shortcut
-help. Switching between those menus replaces the current menu.
+Press Super+Space to toggle desktop search. Its Actions scope contains desktop
+commands and their keyboard shortcuts. Repeat the opening shortcut to dismiss
+other desktop panels and menus, including clipboard, emoji and wallpaper selection.
 
 New Kitty terminals open as normal tiles and ignore client requests to maximize
 or enter fullscreen. Opening another tile clears an existing maximized/fullscreen
@@ -467,7 +465,9 @@ required. Clearing search retains the current form and its draft.
 
 General includes a searchable system timezone selector with current-time and UTC
 offset preview, ordered keyboard layouts with variants and a typing test, separate
-desktop/lock clock positions, and the lock-screen power policy. Timezone Apply uses
+desktop/lock clock positions, taskbar position, and the lock-screen power policy.
+Choose **Top** or **Bottom** in **Taskbar position** and select **Apply** to move
+the taskbar and save its position. Timezone Apply uses
 the normal system authorization prompt. Keyboard changes apply immediately and
 retain the active layout if it is still available. Alt+Shift switches layouts.
 Up to four installed layout/variant pairs are supported. Personal or device-specific
@@ -510,7 +510,7 @@ See the [window preview](images/desktop-configuration.png) and
 [settings architecture and remaining date-format presets](desktop-settings-plan.md).
 
 Put images in `~/Pictures/Wallpapers`, then use Wallpaper in quick settings.
-Utilities → **Color theme** selects **Rose** or the previous **Material**
+The **Color theme** action in desktop search selects **Rose** or the previous **Material**
 palette. Rose starts in light mode and includes a matching dark variant; the
 **Light / dark** control switches modes. Set `archsetup_desktop_theme: material`
 in inventory to change the managed default. Explicit theme, light/dark and wallpaper
@@ -521,12 +521,12 @@ notification center, window borders and lock-screen controls. Generated files li
 `theme/`; they are rebuilt from managed base templates and user-owned state. Lua `overrides.lua` beside `hyprland.lua` is also user-owned and loaded last.
 Changing defaults should normally happen in inventory rather than managed files.
 
-Super+Equal opens a bounded, local arithmetic calculator and copies its result.
+Desktop search evaluates local arithmetic and copies the result with Enter.
 Its overview uses live window
 previews when the compositor exposes the screencopy protocol. It currently shows
 all windows rather than grouping them into workspace preview cards. This overview
 limitation supersedes the broader target specification in the project plan.
-Launch apps through Super or Super+D, switch windows through Super+Tab and close
+Launch apps through Super+Space, switch windows through Super+Tab and close
 them with Super+Q.
 
 ## Ownership and recovery

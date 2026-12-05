@@ -46,6 +46,22 @@ class SettingsTests(unittest.TestCase):
     def change(self, changes):
         return settings.apply(self.profile, settings.snapshot(self.profile)['revision'], changes)
 
+    def test_taskbar_position_defaults_to_top_and_persists(self):
+        field = settings.TASKBAR_FIELD
+        self.assertEqual(settings.snapshot(self.profile)['values'][field], 'top')
+        self.change({field: 'bottom'})
+        render(self.profile)
+        current = settings.snapshot(self.profile)
+        self.assertEqual(current['values'][field], 'bottom')
+        self.assertEqual(current['preferences']['taskbarPosition'], 'bottom')
+        saved = self.profile / 'settings.json'
+        before = saved.read_bytes()
+        with self.assertRaises(settings.SettingsError) as caught:
+            self.change({field: 'left'})
+        self.assertIn(field, caught.exception.fields)
+        self.assertEqual(saved.read_bytes(), before)
+        self.assertEqual(self.change({field: 'top'})['values'][field], 'top')
+
     def test_notification_settings_persist_and_survive_reapplying_defaults(self):
         self.assertEqual(settings.snapshot(self.profile)['preferences']['notifications'], settings.NOTIFICATION_DEFAULTS)
         changes = {'notifications.position': 'bottom-left', 'notifications.lowBatteryPercentage': 30,

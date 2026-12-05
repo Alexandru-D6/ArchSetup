@@ -48,9 +48,8 @@ ShellRoot {
     property string taskError: ""
     property bool inhibitIdle: false
     property bool barVisible: true
-    property bool barBottom: false
+    readonly property bool barBottom: preferences.taskbarPosition === "bottom"
     property bool desktopClockVisible: true
-    property bool toolsDetached: false
     property bool keyboardVisible: false
     property bool keyboardShift: false
     property bool keyboardControl: false
@@ -96,7 +95,8 @@ ShellRoot {
         }
         if (name === "configuration") { openConfiguration(); return; }
         if (name === "session") sessionMenu.select("lock");
-        page = page === name ? "" : name;
+        if (name === "session" || name === "overview" || name === "media")
+            page = page === name ? "" : name;
     }
     function openConfiguration() {
         controlCenterOpen = false;
@@ -142,13 +142,10 @@ ShellRoot {
     function control(name) {
         if (name === "dnd") notificationSource.dnd = !notificationSource.dnd;
         else if (name === "bar") barVisible = !barVisible;
-        else if (name === "bar-position") barBottom = !barBottom;
         else if (name === "widgets") desktopClockVisible = !desktopClockVisible;
         else if (name === "keyboard") keyboardVisible = !keyboardVisible;
         else if (name === "keep-awake") inhibitIdle = !inhibitIdle;
-        else if (name === "detach-tools") { page = ""; toolsDetached = !toolsDetached; }
     }
-    function utility(name) { page = ""; toolsDetached = false; action(name); }
     function typeKey(key) {
         if (key === "Shift") { keyboardShift = !keyboardShift; return; }
         if (key === "Ctrl") { keyboardControl = !keyboardControl; return; }
@@ -310,7 +307,7 @@ ShellRoot {
                     popupVisible: notificationPopup.visible, popupWidth: notificationPopup.width, popupHeight: notificationPopup.height},
                 barVisible: root.barVisible, barBottom: root.barBottom,
                 widgetsVisible: root.desktopClockVisible, keyboardVisible: root.keyboardVisible,
-                toolsDetached: root.toolsDetached, idleInhibited: root.inhibitIdle});
+                idleInhibited: root.inhibitIdle});
         }
     }
 
@@ -339,15 +336,6 @@ ShellRoot {
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
-    }
-
-    FloatingWindow {
-        visible: root.toolsDetached
-        onVisibleChanged: if (!visible) root.toolsDetached = false
-        title: "Desktop utilities"
-        implicitWidth: 420; implicitHeight: 520
-        color: root.surface
-        ToolsContent { desktop: root; anchors.fill: parent; anchors.margins: 20 }
     }
 
     Variants {
@@ -859,7 +847,7 @@ ShellRoot {
                 anchors.fill: parent; anchors.margins: 24; spacing: 14
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { text: root.page === "overview" ? "Your windows" : root.page === "tools" ? "Utilities" : root.page === "media" ? "Media" : "Session"; color: root.ink; font.family: root.uiFont; font.pixelSize: 24; Layout.fillWidth: true }
+                    Text { text: root.page === "overview" ? "Your windows" : "Media"; color: root.ink; font.family: root.uiFont; font.pixelSize: 24; Layout.fillWidth: true }
                     Chip { text: "Close"; onClicked: root.page = "" }
                 }
                 Item {
@@ -869,7 +857,7 @@ ShellRoot {
                     Keys.onEscapePressed: root.page = ""
                     StackLayout {
                         anchors.fill: parent
-                        currentIndex: root.page === "overview" ? 0 : root.page === "tools" ? 1 : 2
+                        currentIndex: root.page === "overview" ? 0 : 1
                         ColumnLayout {
                             RowLayout {
                                 id: overviewWorkspaces
@@ -915,7 +903,6 @@ ShellRoot {
                             }
                             Text { visible: windows.count === 0; text: "No open windows · Super+Enter opens a terminal"; color: root.ink }
                         }
-                        ToolsContent { desktop: root }
                         ColumnLayout {
                             spacing: 16
                             Text { text: root.status.media || "Nothing playing"; textFormat: Text.PlainText; color: root.ink; font.family: root.uiFont; font.pixelSize: 20; wrapMode: Text.Wrap; Layout.fillWidth: true }

@@ -23,6 +23,7 @@ Flickable {
         const targets = {
             "general.timezone": [timezoneRow, timezonePicker],
             "general.utcOffset": [offsetRow, offsetValue],
+            "general.taskbarPosition": [taskbarRow, taskbarPosition],
             "general.clockPlacement.desktop": [desktopRow, desktopPosition],
             "general.clockPlacement.lockScreen": [lockRow, lockPosition],
             "general.keyboard.layouts": [keyboardRow, keyboardEditor],
@@ -98,6 +99,26 @@ Flickable {
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
                 activeFocusOnTab: true
+            }
+        }
+        SettingsRow {
+            id: taskbarRow
+            objectName: "settings-row-general.taskbarPosition"
+            Layout.fillWidth: true
+            metadata: page.registry.setting("general.taskbarPosition")
+            theme: page.theme
+            highlighted: page.highlightedSetting === metadata.id
+            error: page.store.fieldErrors[metadata.id] || ""
+            SettingsComboBox {
+                id: taskbarPosition
+                objectName: "settings-taskbar-position"
+                Layout.fillWidth: true
+                theme: page.theme
+                enabled: page.editable
+                Accessible.name: taskbarRow.metadata.label
+                model: [{id: "top", name: "Top"}, {id: "bottom", name: "Bottom"}]
+                currentIndex: page.store.draft[taskbarRow.metadata.id] === "bottom" ? 1 : 0
+                onActivated: page.store.edit(taskbarRow.metadata.id, currentValue)
             }
         }
         SettingsRow {

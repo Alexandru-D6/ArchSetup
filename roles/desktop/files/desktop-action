@@ -601,9 +601,9 @@ def main(action):
                         recording_cleanup.join(timeout=3)
     elif action == 'retire-notifications': retire_notifications()
     elif action.startswith('volume:'): change_volume(int(action.partition(':')[2]))
-    elif action in ('overview', 'settings', 'notifications', 'configuration', 'session', 'tools', 'media', 'launcher', 'help'):
+    elif action in ('overview', 'settings', 'notifications', 'configuration', 'session', 'media', 'launcher', 'help'):
         run('qs', '-p', str(ROOT / 'shell'), 'ipc', 'call', 'desktop', 'toggle', action)
-    elif action in ('keyboard', 'widgets', 'bar', 'bar-position', 'detach-tools'):
+    elif action in ('keyboard', 'widgets', 'bar'):
         shell_toggle(action)
     elif action == 'restart-shell':
         run('qs', '-p', str(ROOT / 'shell'), 'kill')

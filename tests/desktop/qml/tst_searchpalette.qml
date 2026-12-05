@@ -18,7 +18,8 @@ Item {
             {key: "SUPER + W", description: "Browser", category: "Applications", action: "browser"},
             {key: "SUPER + SHIFT + S", description: "Screen snip", category: "Utilities", action: "screenshot"},
             {key: "CTRL + SUPER + SHIFT + S", description: "Screen snip", category: "Utilities", action: "screenshot"},
-            {key: "SUPER + Left", description: "Focus left", category: "Windows"}
+            {key: "SUPER + Left", description: "Focus left", category: "Windows"},
+            {key: "SUPER + ALT + R", description: "Start / stop region recording", category: "Utilities", action: "record-region"}
         ]
     }
 
@@ -43,7 +44,7 @@ Item {
         function test_actions_show_every_binding_and_filter_keys() {
             keyClick(Qt.Key_3, Qt.ControlModifier);
             compare(search.scope, "Actions");
-            compare(search.results.length, search.bindings.length);
+            compare(search.results.filter(item => item.keys).length, search.bindings.length);
             search.query = "sUpEr + shift + s";
             compare(search.results.length, 2);
             compare(search.results[0].keys, ["Super", "Shift", "S"]);
@@ -61,6 +62,18 @@ Item {
             compare(actions.count, 1);
             compare(actions.signalArguments[0][0], "browser");
             compare(dismissal.count, 1);
+        }
+
+        function test_utility_commands_remain_available() {
+            search.open("Actions");
+            search.query = "color theme";
+            compare(search.results.length, 1);
+            compare(search.results[0].keys, undefined);
+            keyClick(Qt.Key_Return);
+            compare(actions.signalArguments[0][0], "theme-select");
+            search.query = "region recording";
+            keyClick(Qt.Key_Return);
+            compare(actions.signalArguments[1][0], "record-region");
         }
 
         function test_reference_shortcuts_remain_visible() {
