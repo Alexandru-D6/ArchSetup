@@ -23,6 +23,7 @@ Item {
         delegate: Button {
             id: monitor
             required property var modelData
+            readonly property bool selected: modelData.name === layout.selectedOutput
             x: (layout.width - layout.totalWidth * layout.factor) / 2 + (modelData.x - layout.minimumX) * layout.factor
             y: (layout.height - layout.totalHeight * layout.factor) / 2 + (modelData.y - layout.minimumY) * layout.factor
             width: Math.max(1, modelData.w * layout.factor - 3)
@@ -30,18 +31,22 @@ Item {
             padding: 4
             text: modelData.name
             Accessible.name: "Select display " + text
+            Accessible.selected: selected
+            hoverEnabled: true
             onClicked: layout.selected(modelData.name)
             background: Rectangle {
                 radius: 6
-                color: monitor.modelData.name === layout.selectedOutput ? layout.theme.accent : layout.theme.surface
-                border.width: monitor.activeFocus ? 3 : 1
-                border.color: layout.theme.accent
+                color: monitor.selected ? layout.theme.selectionColor
+                    : monitor.hovered ? layout.theme.raised : layout.theme.surface
+                border.width: monitor.visualFocus ? 2 : 1
+                border.color: monitor.selected || monitor.visualFocus ? layout.theme.accent : layout.theme.lineColor
             }
             contentItem: Text {
                 text: monitor.text
-                color: monitor.modelData.name === layout.selectedOutput ? layout.theme.accentText : layout.theme.textColor
+                color: layout.theme.textColor
                 font.family: layout.theme.uiFont
                 font.pixelSize: 12
+                font.weight: monitor.selected ? Font.DemiBold : Font.Normal
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight

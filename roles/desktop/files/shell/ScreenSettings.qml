@@ -67,12 +67,13 @@ Flickable {
     ColumnLayout {
         id: form
         width: page.width - 12
-        spacing: 20
+        spacing: 12
         Text {
             text: "Screen"
             color: page.theme.textColor
             font.family: page.theme.uiFont
-            font.pixelSize: 22
+            font.pixelSize: 20
+            font.weight: Font.DemiBold
             Layout.fillWidth: true
         }
         Text {
@@ -129,6 +130,7 @@ Flickable {
         SettingsRow {
             id: resolutionRow
             Layout.fillWidth: true
+            inlineControl: true
             metadata: page.registry.setting("screen.resolution")
             theme: page.theme
             highlighted: page.highlightedSetting === metadata.id
@@ -151,6 +153,7 @@ Flickable {
         SettingsRow {
             id: rateRow
             Layout.fillWidth: true
+            inlineControl: true
             metadata: page.registry.setting("screen.refreshRate")
             theme: page.theme
             highlighted: page.highlightedSetting === metadata.id
@@ -169,6 +172,7 @@ Flickable {
         SettingsRow {
             id: scaleRow
             Layout.fillWidth: true
+            inlineControl: true
             metadata: page.registry.setting("screen.scale")
             theme: page.theme
             highlighted: page.highlightedSetting === metadata.id
@@ -187,6 +191,7 @@ Flickable {
         SettingsRow {
             id: rotationRow
             Layout.fillWidth: true
+            inlineControl: true
             metadata: page.registry.setting("screen.rotation")
             theme: page.theme
             highlighted: page.highlightedSetting === metadata.id

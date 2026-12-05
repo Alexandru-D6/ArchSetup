@@ -44,12 +44,13 @@ Flickable {
     ColumnLayout {
         id: form
         width: page.width - 12
-        spacing: 20
+        spacing: 12
         Text {
             text: "General"
             color: page.theme.textColor
             font.family: page.theme.uiFont
-            font.pixelSize: 22
+            font.pixelSize: 20
+            font.weight: Font.DemiBold
             Layout.fillWidth: true
         }
         Text {
@@ -65,6 +66,7 @@ Flickable {
             id: timezoneRow
             objectName: "settings-row-general.timezone"
             Layout.fillWidth: true
+            inlineControl: true
             metadata: page.registry.setting("general.timezone")
             theme: page.theme
             highlighted: page.highlightedSetting === metadata.id
@@ -86,13 +88,17 @@ Flickable {
             id: offsetRow
             objectName: "settings-row-general.utcOffset"
             Layout.fillWidth: true
+            inlineControl: true
             metadata: page.registry.setting("general.utcOffset")
             theme: page.theme
             highlighted: page.highlightedSetting === metadata.id
             Text {
                 id: offsetValue
                 objectName: "settings-utc-offset"
-                text: page.store.clockPreview.timezone === page.store.draft["general.timezone"] ? page.store.clockPreview.utcOffset + " · " + page.store.clockPreview.time + " · " + page.store.clockPreview.date : "Loading timezone preview…"
+                text: page.store.clockPreview.timezone === page.store.draft["general.timezone"]
+                    ? page.store.clockPreview.utcOffset + " · " + page.store.clockPreview.time
+                        + (offsetRow.horizontal ? "\n" : " · ") + page.store.clockPreview.date
+                    : "Loading timezone preview…"
                 color: page.theme.textColor
                 font.family: page.theme.uiFont
                 font.pixelSize: 14
@@ -105,6 +111,7 @@ Flickable {
             id: taskbarRow
             objectName: "settings-row-general.taskbarPosition"
             Layout.fillWidth: true
+            inlineControl: true
             metadata: page.registry.setting("general.taskbarPosition")
             theme: page.theme
             highlighted: page.highlightedSetting === metadata.id
@@ -183,24 +190,26 @@ Flickable {
             text: page.powerSetting.section
             color: page.theme.textColor
             font.family: page.theme.uiFont
-            font.pixelSize: 15
-            font.weight: Font.Medium
+            font.pixelSize: 17
+            font.weight: Font.DemiBold
             Layout.fillWidth: true
         }
         Rectangle {
             id: powerRow
             objectName: "settings-row-general.lockPowerRequiresAuth"
             Layout.fillWidth: true
-            implicitHeight: powerContent.implicitHeight + 32
-            radius: 18
-            color: page.theme.raised
-            border.width: page.highlightedSetting === page.powerSetting.id ? 2 : 0
-            border.color: page.theme.accent
+            readonly property int inset: width < 360 ? 10 : 14
+            readonly property bool highlighted: page.highlightedSetting === page.powerSetting.id
+            implicitHeight: powerContent.implicitHeight + 2 * inset
+            radius: 13
+            color: highlighted ? page.theme.selectionColor : page.theme.insetColor
+            border.width: highlighted ? 2 : 1
+            border.color: highlighted ? page.theme.accent : page.theme.lineColor
             ColumnLayout {
                 id: powerContent
                 anchors.fill: parent
-                anchors.margins: 16
-                spacing: 10
+                anchors.margins: powerRow.inset
+                spacing: 8
                 CheckBox {
                     id: powerToggle
                     objectName: "settings-lock-power"
@@ -235,15 +244,14 @@ Flickable {
                         color: page.theme.textColor
                         font.family: page.theme.uiFont
                         font.pixelSize: 14
-                        font.weight: Font.Medium
+                        font.weight: Font.DemiBold
                         verticalAlignment: Text.AlignVCenter
                         opacity: powerToggle.enabled ? 1 : 0.5
                     }
                 }
                 Text {
                     text: page.powerSetting.description
-                    color: page.theme.textColor
-                    opacity: 0.8
+                    color: page.theme.muted
                     font.family: page.theme.uiFont
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
@@ -251,8 +259,7 @@ Flickable {
                 }
                 Text {
                     text: "Applies the next time you lock the screen."
-                    color: page.theme.textColor
-                    opacity: 0.65
+                    color: page.theme.muted
                     font.family: page.theme.uiFont
                     font.pixelSize: 12
                     wrapMode: Text.Wrap

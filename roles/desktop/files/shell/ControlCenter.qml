@@ -118,20 +118,9 @@ FocusScope {
     }
 
     component AudioDevicePicker: SettingsComboBox {
-        id: picker
         theme: center
         Layout.fillWidth: true
         implicitHeight: 34
-        rightPadding: indicator.width + 16
-        indicator: SessionIcon {
-            x: picker.width - width - 9
-            y: (picker.height - height) / 2
-            width: 18
-            height: 18
-            name: "chevron"
-            rotation: 90
-            color: picker.activeFocus ? center.accent : center.muted
-        }
     }
 
     Rectangle {

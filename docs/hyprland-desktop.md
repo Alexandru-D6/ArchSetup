@@ -470,10 +470,10 @@ Keep-awake inhibits idle locking/blanking, but does not disable the before-suspe
 lock path.
 
 Settings and Super+I open the persistent **Configuration** window. Super+Comma
-opens the control center. The Configuration sidebar has a fixed search
-field and an independently scrolling category/result list; Ctrl+F focuses search,
-Up/Down selects a result and Enter scrolls to and focuses its control. Search
-matches category names, labels, descriptions and aliases, with every query term
+opens the control center. Configuration keeps search in the header and the
+category or result list in an independently scrolling sidebar. Ctrl+F focuses
+search, Up/Down selects a result, and Enter scrolls to and focuses its control.
+Search matches category names, labels, descriptions and aliases, with every query term
 required. Clearing search retains the current form and its draft.
 
 General includes a searchable system timezone selector with current-time and UTC

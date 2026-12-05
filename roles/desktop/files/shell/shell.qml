@@ -749,6 +749,7 @@ ShellRoot {
             surface: root.surface
             raised: root.raised
             textColor: root.ink
+            muted: root.muted
             accent: root.accent
             accentText: root.accentText
             onClosed: root.configurationOpen = false

@@ -10,27 +10,31 @@ FocusScope {
     property color surface: "#fff8f9"
     property color raised: "#ffe7eb"
     property color textColor: "#3d2c32"
+    property color muted: Qt.tint(textColor, Qt.alpha(surface, 0.24))
     property color accent: "#bd0056"
     property color accentText: "#ffffff"
     property bool inset: true
     property alias query: search.text
-    property alias registry: registry
+    property alias registry: settingsRegistry
     property alias frameItem: frame
     property int selectedResult: 0
     property string pendingSetting: ""
     property bool closeAfterApply: false
     readonly property bool searching: query.trim().length > 0
-    readonly property var results: registry.search(query)
+    readonly property var results: settingsRegistry.search(query)
     readonly property bool confirmingClose: closeDialog.visible
     readonly property var loadedPage: pageLoader.item
+    readonly property color insetColor: Qt.tint(surface, Qt.alpha(raised, 0.52))
+    readonly property color lineColor: Qt.alpha(textColor, 0.16)
+    readonly property color selectionColor: Qt.tint(raised, Qt.alpha(accent, 0.14))
     signal closed()
 
     function focusSearch() { search.forceActiveFocus(); }
     function clearSearch() { search.clear(); focusSearch(); }
     function focusForm() { forceActiveFocus(); }
     function loadCategory() {
-        const category = registry.category(store.selectedCategory);
-        if (category) pageLoader.setSource(category.page, {store: store, registry: registry, theme: configuration});
+        const category = settingsRegistry.category(store.selectedCategory);
+        if (category) pageLoader.setSource(category.page, {store: store, registry: settingsRegistry, theme: configuration});
     }
     function revealPending() {
         if (pendingSetting && pageLoader.status === Loader.Ready && loadedPage.revealSetting(pendingSetting)) pendingSetting = "";
@@ -86,7 +90,7 @@ FocusScope {
         }
     }
 
-    SettingsRegistry { id: registry }
+    SettingsRegistry { id: settingsRegistry }
     CenteredWindowFrame {
         id: frame
         objectName: "configuration-surface"
@@ -101,73 +105,101 @@ FocusScope {
         accentText: configuration.accentText
         uiFont: configuration.uiFont
         onCloseRequested: configuration.requestClose()
+        headerControls: TextField {
+            id: search
+            objectName: "settings-search"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            implicitHeight: frame.compactHeader ? 34 : 38
+            leftPadding: 34
+            rightPadding: clearButton.visible ? 36 : 12
+            placeholderText: "Search settings…"
+            Accessible.name: "Search settings"
+            color: configuration.textColor
+            placeholderTextColor: configuration.muted
+            selectionColor: configuration.accent
+            selectedTextColor: configuration.accentText
+            font.family: configuration.uiFont
+            font.pixelSize: 13
+            selectByMouse: true
+            Keys.onPressed: event => configuration.searchKey(event)
+            background: Rectangle {
+                radius: 11
+                color: configuration.insetColor
+                border.width: search.activeFocus ? 2 : 1
+                border.color: search.activeFocus ? configuration.accent : configuration.lineColor
+            }
+            SessionIcon {
+                anchors { left: parent.left; leftMargin: 9; verticalCenter: parent.verticalCenter }
+                width: 18
+                height: 18
+                name: "search"
+                color: configuration.muted
+            }
+            Button {
+                id: clearButton
+                objectName: "settings-search-clear"
+                anchors { right: parent.right; rightMargin: 3; verticalCenter: parent.verticalCenter }
+                width: 28
+                height: 28
+                padding: 5
+                visible: configuration.query.length > 0
+                hoverEnabled: true
+                Accessible.name: "Clear settings search"
+                ToolTip.visible: hovered
+                ToolTip.text: Accessible.name
+                ToolTip.delay: 500
+                background: Rectangle {
+                    radius: 8
+                    color: clearButton.hovered || clearButton.visualFocus ? configuration.raised : "transparent"
+                    border.width: clearButton.visualFocus ? 2 : 0
+                    border.color: configuration.accent
+                }
+                contentItem: SessionIcon { name: "close"; color: configuration.textColor }
+                onClicked: configuration.clearSearch()
+            }
+        }
         ColumnLayout {
             anchors.fill: parent
-            spacing: 14
+            spacing: frame.compactHeader ? 8 : 12
             RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: frame.width < 600 ? 10 : 24
-                ColumnLayout {
-                    Layout.preferredWidth: Math.max(112, Math.min(260, frame.width * 0.27))
+                spacing: frame.compactHeader ? 8 : 16
+                Pane {
+                    Layout.preferredWidth: Math.max(112, Math.min(220, Math.round(frame.width * 0.23)))
                     Layout.minimumWidth: Layout.preferredWidth
                     Layout.maximumWidth: Layout.preferredWidth
                     Layout.fillHeight: true
-                    spacing: 12
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        TextField {
-                            id: search
-                            objectName: "settings-search"
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            implicitHeight: 42
-                            leftPadding: 12; rightPadding: 12
-                            placeholderText: "Search settings…"
-                            Accessible.name: "Search settings"
-                            color: configuration.textColor
-                            placeholderTextColor: Qt.rgba(configuration.textColor.r, configuration.textColor.g, configuration.textColor.b, 0.65)
-                            selectionColor: configuration.accent
-                            selectedTextColor: configuration.accentText
-                            font.family: configuration.uiFont
-                            font.pixelSize: 13
-                            selectByMouse: true
-                            Keys.onPressed: event => configuration.searchKey(event)
-                            background: Rectangle {
-                                radius: 14
-                                color: configuration.raised
-                                border.width: search.activeFocus ? 2 : 0
-                                border.color: configuration.accent
-                            }
-                        }
-                        SettingsButton {
-                            objectName: "settings-search-clear"
-                            theme: configuration
-                            visible: configuration.query.length > 0
-                            text: "×"
-                            Accessible.name: "Clear settings search"
-                            onClicked: configuration.clearSearch()
-                        }
+                    padding: frame.compactHeader ? 5 : 8
+                    background: Rectangle {
+                        radius: 15
+                        color: configuration.insetColor
+                        border.width: 1
+                        border.color: configuration.lineColor
                     }
-                    ListView {
+                    contentItem: ListView {
                         id: navigation
                         objectName: "settings-navigation"
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
                         clip: true
-                        spacing: 6
+                        layer.enabled: contentHeight > height
+                        spacing: 4
                         boundsBehavior: Flickable.StopAtBounds
-                        model: configuration.searching ? configuration.results : registry.categories
-                        currentIndex: configuration.searching ? configuration.selectedResult : registry.categories.findIndex(item => item.id === configuration.store.selectedCategory)
+                        model: configuration.searching ? configuration.results : settingsRegistry.categories
+                        currentIndex: configuration.searching ? configuration.selectedResult : settingsRegistry.categories.findIndex(item => item.id === configuration.store.selectedCategory)
                         section.property: configuration.searching ? "categoryTitle" : ""
                         section.delegate: Text {
                             required property string section
                             text: section
-                            color: configuration.textColor
+                            color: configuration.muted
                             font.family: configuration.uiFont
-                            font.pixelSize: 12
-                            topPadding: 8; bottomPadding: 8
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                            width: navigation.width - 6
+                            elide: Text.ElideRight
+                            leftPadding: 7
+                            topPadding: 7
+                            bottomPadding: 4
                         }
                         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                         Keys.onPressed: event => configuration.searchKey(event)
@@ -177,43 +209,63 @@ FocusScope {
                             required property int index
                             readonly property bool selected: index === navigation.currentIndex
                             objectName: "settings-nav-" + modelData.id
-                            width: navigation.width - 10
-                            padding: 12
+                            width: Math.max(0, navigation.width - 6)
+                            padding: frame.compactHeader ? 6 : 9
+                            hoverEnabled: true
                             text: configuration.searching ? modelData.label : modelData.title
                             Accessible.name: text
+                            Accessible.selected: selected
+                            ToolTip.visible: hovered && entryLabel.truncated
+                            ToolTip.text: text
+                            ToolTip.delay: 500
                             onClicked: {
                                 if (configuration.searching) configuration.activateResult(index);
                                 else configuration.store.selectedCategory = modelData.id;
                             }
                             background: Rectangle {
-                                radius: 14
-                                color: entry.selected || entry.hovered || entry.activeFocus ? configuration.raised : "transparent"
-                                border.width: entry.activeFocus ? 2 : 0
-                                border.color: configuration.accent
+                                radius: 9
+                                color: entry.selected ? configuration.selectionColor
+                                    : entry.hovered || entry.down ? configuration.raised : "transparent"
+                                border.width: entry.visualFocus ? 2 : entry.selected ? 1 : 0
+                                border.color: entry.visualFocus ? configuration.accent : Qt.alpha(configuration.accent, 0.40)
                             }
-                            contentItem: Text {
-                                text: entry.text
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                color: configuration.textColor
-                                font.family: configuration.uiFont
-                                font.pixelSize: 13
+                            contentItem: RowLayout {
+                                spacing: 8
+                                SessionIcon {
+                                    visible: !configuration.searching && !frame.compactHeader && !!entry.modelData.icon
+                                    implicitWidth: 18
+                                    implicitHeight: 18
+                                    name: entry.modelData.icon || ""
+                                    color: entry.selected ? configuration.accent : configuration.muted
+                                }
+                                Text {
+                                    id: entryLabel
+                                    Layout.fillWidth: true
+                                    text: entry.text
+                                    textFormat: Text.PlainText
+                                    wrapMode: configuration.searching ? Text.Wrap : Text.NoWrap
+                                    elide: Text.ElideRight
+                                    color: configuration.textColor
+                                    font.family: configuration.uiFont
+                                    font.pixelSize: frame.compactHeader ? 12 : 13
+                                    font.weight: entry.selected ? Font.DemiBold : Font.Normal
+                                }
                             }
                         }
                         Text {
                             objectName: "settings-search-empty"
                             visible: configuration.searching && !configuration.results.length
-                            width: parent.width - 10
+                            x: 7
+                            y: 7
+                            width: Math.max(0, parent.width - 14)
                             text: "No matching settings"
                             wrapMode: Text.Wrap
-                            color: configuration.textColor
-                            opacity: 0.7
+                            color: configuration.muted
                             font.family: configuration.uiFont
-                            font.pixelSize: 13
+                            font.pixelSize: 12
                         }
                     }
                 }
-                Rectangle { Layout.fillHeight: true; implicitWidth: 1; color: configuration.raised }
                 Loader {
                     id: pageLoader
                     objectName: "settings-page-loader"
@@ -223,70 +275,89 @@ FocusScope {
                     onLoaded: Qt.callLater(configuration.revealPending)
                 }
             }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: configuration.raised }
-            RowLayout {
+            Pane {
                 Layout.fillWidth: true
-                spacing: 8
-                Text {
-                    id: changeStatus
-                    objectName: "settings-status"
-                    text: configuration.store.sourceError || configuration.store.error || (configuration.store.busy ? "Applying changes…" : configuration.store.conflict ? "Settings changed elsewhere. Revert to reload." : configuration.store.dirty ? "Unsaved changes" : configuration.store.notice || (configuration.store.loaded ? "All changes saved" : "Loading settings…"))
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                    color: configuration.textColor
-                    font.family: configuration.uiFont
-                    font.pixelSize: 12
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
-                    HoverHandler { id: statusHover }
-                    ToolTip.visible: statusHover.hovered && changeStatus.truncated
-                    ToolTip.text: text
+                padding: frame.compactHeader ? 6 : 8
+                leftPadding: padding + 4
+                background: Rectangle {
+                    radius: 13
+                    color: configuration.insetColor
+                    border.width: 1
+                    border.color: configuration.lineColor
                 }
-                SettingsButton {
-                    objectName: "settings-recover"
-                    theme: configuration
-                    text: "Recover"
-                    visible: configuration.store.recoveryNeeded
-                    enabled: !configuration.store.busy
-                    onClicked: configuration.store.recover()
-                }
-                SettingsButton {
-                    objectName: "settings-revert"
-                    theme: configuration
-                    text: "Revert"
-                    enabled: configuration.store.loaded && !configuration.store.busy && (configuration.store.dirty || configuration.store.conflict)
-                    onClicked: configuration.store.revert()
-                }
-                SettingsButton {
-                    objectName: "settings-apply"
-                    theme: configuration
-                    text: "Apply"
-                    primary: true
-                    enabled: configuration.store.canApply
-                    onClicked: configuration.store.apply()
+                contentItem: RowLayout {
+                    spacing: 6
+                    Text {
+                        id: changeStatus
+                        objectName: "settings-status"
+                        text: configuration.store.sourceError || configuration.store.error || (configuration.store.busy ? "Applying changes…" : configuration.store.conflict ? "Settings changed elsewhere. Revert to reload." : configuration.store.dirty ? "Unsaved changes" : configuration.store.notice || (configuration.store.loaded ? "All changes saved" : "Loading settings…"))
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        color: configuration.store.sourceError || configuration.store.error || configuration.store.conflict
+                            ? configuration.accent : configuration.store.dirty ? configuration.textColor : configuration.muted
+                        font.family: configuration.uiFont
+                        font.pixelSize: 12
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: text
+                        HoverHandler { id: statusHover }
+                        ToolTip.visible: statusHover.hovered && changeStatus.truncated
+                        ToolTip.text: text
+                    }
+                    SettingsButton {
+                        objectName: "settings-recover"
+                        theme: configuration
+                        text: "Recover"
+                        visible: configuration.store.recoveryNeeded
+                        enabled: !configuration.store.busy
+                        onClicked: configuration.store.recover()
+                    }
+                    SettingsButton {
+                        objectName: "settings-revert"
+                        theme: configuration
+                        text: "Revert"
+                        enabled: configuration.store.loaded && !configuration.store.busy && (configuration.store.dirty || configuration.store.conflict)
+                        onClicked: configuration.store.revert()
+                    }
+                    SettingsButton {
+                        objectName: "settings-apply"
+                        theme: configuration
+                        text: "Apply"
+                        primary: true
+                        enabled: configuration.store.canApply
+                        onClicked: configuration.store.apply()
+                    }
                 }
             }
         }
     }
-    Dialog {
-        id: screenDialog
-        objectName: "settings-screen-confirmation"
+    component ConfirmationDialog: Dialog {
         parent: configuration
         anchors.centerIn: parent
         width: Math.min(450, configuration.width - 24)
         padding: 20
         modal: true
         focus: true
+        background: Rectangle {
+            color: configuration.surface
+            radius: 20
+            border.width: 1
+            border.color: Qt.alpha(configuration.textColor, 0.27)
+        }
+    }
+
+    ConfirmationDialog {
+        id: screenDialog
+        objectName: "settings-screen-confirmation"
         visible: configuration.store.screenTest !== null
         closePolicy: Popup.NoAutoClose
-        background: Rectangle { color: configuration.surface; radius: 20; border.width: 1; border.color: configuration.accent }
         onOpened: keepScreen.forceActiveFocus()
         contentItem: ColumnLayout {
             Keys.onEscapePressed: configuration.store.decideScreen(false)
-            spacing: 16
+            spacing: 12
             Text {
                 text: "Keep this screen configuration?"
                 Layout.fillWidth: true
@@ -294,12 +365,13 @@ FocusScope {
                 color: configuration.textColor
                 font.family: configuration.uiFont
                 font.pixelSize: 18
+                font.weight: Font.DemiBold
             }
             Text {
                 text: "Restoring the previous configuration in " + (configuration.store.screenTest ? configuration.store.screenTest.seconds : 0) + " seconds."
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                color: configuration.textColor
+                color: configuration.muted
                 font.family: configuration.uiFont
                 font.pixelSize: 13
             }
@@ -323,21 +395,14 @@ FocusScope {
             }
         }
     }
-    Dialog {
+    ConfirmationDialog {
         id: closeDialog
         objectName: "settings-close-dialog"
-        parent: configuration
-        anchors.centerIn: parent
-        width: Math.min(450, configuration.width - 24)
-        padding: 20
-        modal: true
-        focus: true
         closePolicy: Popup.CloseOnEscape
-        background: Rectangle { color: configuration.surface; radius: 20; border.width: 1; border.color: configuration.accent }
         onClosed: configuration.focusForm()
         onOpened: stayButton.forceActiveFocus()
         contentItem: ColumnLayout {
-            spacing: 16
+            spacing: 12
             Text {
                 text: "Save changes before closing?"
                 Layout.fillWidth: true
@@ -345,12 +410,13 @@ FocusScope {
                 color: configuration.textColor
                 font.family: configuration.uiFont
                 font.pixelSize: 18
+                font.weight: Font.DemiBold
             }
             Text {
                 text: "Apply your changes, discard them, or stay in Configuration."
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                color: configuration.textColor
+                color: configuration.muted
                 font.family: configuration.uiFont
                 font.pixelSize: 13
             }

@@ -35,11 +35,12 @@ Flickable {
     ColumnLayout {
         id: form
         width: page.width - 12
-        spacing: 20
-        Text { text: "Notifications"; color: page.theme.textColor; font.family: page.theme.uiFont; font.pixelSize: 22; Layout.fillWidth: true }
+        spacing: 12
+        Text { text: "Notifications"; color: page.theme.textColor; font.family: page.theme.uiFont; font.pixelSize: 20; font.weight: Font.DemiBold; Layout.fillWidth: true }
         SettingsRow {
             id: positionRow
             Layout.fillWidth: true
+            inlineControl: true
             metadata: page.registry.setting("notifications.position")
             theme: page.theme
             highlighted: page.highlightedSetting === metadata.id
@@ -59,10 +60,10 @@ Flickable {
                 onActivated: page.store.edit("notifications.position", currentValue)
             }
         }
-        Text { text: "Battery"; color: page.theme.textColor; font.family: page.theme.uiFont; font.pixelSize: 18; Layout.fillWidth: true }
+        Text { text: "Battery"; color: page.theme.textColor; font.family: page.theme.uiFont; font.pixelSize: 17; font.weight: Font.DemiBold; Layout.fillWidth: true }
         Text {
             text: "Keep the suspend percentage below critical, and critical below low. Warnings apply only while running on battery."
-            color: page.theme.textColor; font.family: page.theme.uiFont; font.pixelSize: 13
+            color: page.theme.muted; font.family: page.theme.uiFont; font.pixelSize: 12
             wrapMode: Text.Wrap; Layout.fillWidth: true
         }
         Repeater {
@@ -77,22 +78,20 @@ Flickable {
                 required property var modelData
                 property alias control: percentageControl
                 Layout.fillWidth: true
+                inlineControl: true
                 metadata: page.registry.setting(modelData.id)
                 theme: page.theme
                 highlighted: page.highlightedSetting === metadata.id
                 error: page.store.fieldErrors[metadata.id] || ""
-                SpinBox {
+                SettingsSpinBox {
                     id: percentageControl
                     objectName: "settings-" + thresholdRow.modelData.id
+                    theme: page.theme
                     from: 1; to: 100; editable: true
                     value: page.store.draft[thresholdRow.modelData.id] ?? thresholdRow.modelData.fallback
                     enabled: page.editable
                     Accessible.name: thresholdRow.metadata.label
                     onValueModified: page.store.edit(thresholdRow.modelData.id, value)
-                    font.family: page.theme.uiFont
-                    palette.button: page.theme.raised; palette.base: page.theme.surface
-                    palette.text: page.theme.textColor; palette.buttonText: page.theme.textColor
-                    palette.highlight: page.theme.accent; palette.highlightedText: page.theme.accentText
                 }
             }
         }

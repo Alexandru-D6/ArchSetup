@@ -91,6 +91,7 @@ Rectangle {
             configuration.surface = "#fff8f9";
             configuration.raised = "#ffe7eb";
             configuration.textColor = "#3d2c32";
+            configuration.muted = "#6f535e";
             configuration.accent = "#bd0056";
             configuration.accentText = "#ffffff";
             configuration.visible = true;
@@ -149,6 +150,9 @@ Rectangle {
             keyClick(Qt.Key_Up);
             compare(store.draft["notifications.suspendPercentage"], 4);
             compare(store.canApply, true);
+            mouseClick(suspendControl.down.indicator);
+            compare(store.draft["notifications.suspendPercentage"], 3);
+            compare(store.canApply, false);
             store.edit("notifications.suspendPercentage", 10);
             compare(store.canApply, false);
             verify(store.fieldErrors["notifications.criticalBatteryPercentage"].length > 0);
@@ -534,6 +538,9 @@ Rectangle {
             verify(form.contentHeight > form.height);
             const search = control("settings-search");
             const searchY = search.mapToItem(configuration, 0, 0).y;
+            verify(searchY + search.height < sidebar.mapToItem(configuration, 0, 0).y);
+            const taskbarRow = control("settings-row-general.taskbarPosition");
+            verify(!taskbarRow.horizontal);
             const applyY = control("settings-apply").mapToItem(configuration, 0, 0).y;
             sidebar.contentY = sidebar.contentHeight - sidebar.height;
             compare(form.contentY, 0);
@@ -550,6 +557,7 @@ Rectangle {
             configuration.surface = "#21161c";
             configuration.raised = "#35242c";
             configuration.textColor = "#f9e2e8";
+            configuration.muted = "#d7b9c4";
             configuration.accent = "#ffb1c8";
             configuration.accentText = "#56122e";
             waitForRendering(configuration);

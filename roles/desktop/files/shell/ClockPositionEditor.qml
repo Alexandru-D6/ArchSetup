@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 
 ColumnLayout {
@@ -33,6 +32,7 @@ ColumnLayout {
     }
     GridLayout {
         Layout.fillWidth: true
+        Layout.maximumWidth: 560
         columns: width >= 420 ? 2 : 1
         columnSpacing: 16
         rowSpacing: 12
@@ -66,7 +66,7 @@ ColumnLayout {
             implicitHeight: Math.max(75, width * 0.48)
             radius: 10
             color: editor.theme.surface
-            border.color: editor.theme.textColor
+            border.color: editor.theme.lineColor
             border.width: 1
             Rectangle {
                 visible: !editor.lockScreen
@@ -110,18 +110,13 @@ ColumnLayout {
                     font.family: editor.theme.uiFont
                     font.pixelSize: 13
                 }
-                SpinBox {
+                SettingsSpinBox {
                     objectName: editor.objectName + (coordinate.index === 0 ? "-x" : "-y")
+                    theme: editor.theme
                     from: 0; to: 100; stepSize: 5
                     width: Math.max(80, Math.min(140, editor.width))
                     value: Math.round((coordinate.index === 0 ? editor.point.x : editor.point.y) * 100)
                     editable: true
-                    font.family: editor.theme.uiFont
-                    palette.text: editor.theme.textColor
-                    palette.base: editor.theme.surface
-                    palette.button: editor.theme.surface
-                    palette.buttonText: editor.theme.textColor
-                    palette.highlight: editor.theme.accent
                     Accessible.name: coordinate.modelData + " percentage"
                     onValueModified: editor.edited(coordinate.index === 0 ? {x: value / 100, y: editor.point.y} : {x: editor.point.x, y: value / 100})
                 }
@@ -132,8 +127,7 @@ ColumnLayout {
         text: "Randomize chooses a position now. Apply keeps the chosen position."
         Layout.fillWidth: true
         wrapMode: Text.Wrap
-        color: editor.theme.textColor
-        opacity: 0.7
+        color: editor.theme.muted
         font.family: editor.theme.uiFont
         font.pixelSize: 12
     }

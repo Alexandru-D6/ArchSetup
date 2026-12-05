@@ -4,9 +4,9 @@ import QtQml
 QtObject {
     id: registry
     property var categories: [
-        {id: "general", title: "General", page: Qt.resolvedUrl("GeneralSettings.qml")},
-        {id: "screen", title: "Screen", page: Qt.resolvedUrl("ScreenSettings.qml")},
-        {id: "notifications", title: "Notifications", page: Qt.resolvedUrl("NotificationSettings.qml")}
+        {id: "general", title: "General", icon: "controls", page: Qt.resolvedUrl("GeneralSettings.qml")},
+        {id: "screen", title: "Screen", icon: "display", page: Qt.resolvedUrl("ScreenSettings.qml")},
+        {id: "notifications", title: "Notifications", icon: "bell", page: Qt.resolvedUrl("NotificationSettings.qml")}
     ]
     // Register settings only when their controls and backend are implemented.
     // Forms and search share the same IDs, labels, descriptions and aliases.
