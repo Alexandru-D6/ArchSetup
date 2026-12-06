@@ -166,12 +166,11 @@ class NetworkMigrationTests(unittest.TestCase):
                           + f'if sys.argv[1] == "--apply": Path({str(marker)!r}).touch()\n'
                           + 'print(json.dumps(dict(changed=False)))\n')
         helper.chmod(0o755)
-        tasks = yaml.safe_load((FILES.parent / 'tasks/network.yml').read_text())
+        tasks = yaml.safe_load((FILES.parent / 'tasks/network-migration.yml').read_text())
         preview = next(task for task in tasks if 'ansible.builtin.script' in task)
         apply = next(task for task in tasks if 'ansible.builtin.command' in task)
         preview['ansible.builtin.script'] = str(helper) + ' --check'
         apply['ansible.builtin.command']['argv'][0] = str(helper)
-        apply['poll'] = 1
         playbook = directory / 'test.yml'
         playbook.write_text(yaml.safe_dump([dict(hosts='localhost', gather_facts=False, become=False, tasks=[preview, apply])]))
         environment = dict(os.environ, ANSIBLE_HOME=str(directory), ANSIBLE_LOCAL_TEMP=str(directory / 'tmp'))

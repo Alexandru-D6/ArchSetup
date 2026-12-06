@@ -239,18 +239,25 @@ class DesktopTests(unittest.TestCase):
         directory = Path(self.directory.name) / name
         role = directory / 'roles/refresh'
         (role / 'tasks').mkdir(parents=True)
-        for folder in ['files/shell', 'templates', 'defaults', 'handlers']:
+        for folder in ['templates', 'defaults', 'handlers']:
             source = ROLE / folder
             shutil.copytree(source, role / folder)
-        shutil.copy2(ROLE / 'tasks/refresh-shell.yml', role / 'tasks/refresh-shell.yml')
+        for asset in ['shell/shell.qml', 'shell/Taskbar.qml', 'lock/shell.qml', 'shared/ClockSource.qml']:
+            destination = role / 'files' / asset
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROLE / 'files' / asset, destination)
+        for filename in ['desktop-trees.yml', 'refresh-shell.yml']:
+            shutil.copy2(ROLE / 'tasks' / filename, role / 'tasks' / filename)
         tasks = [task for task in yaml.safe_load((ROLE / 'tasks/configure.yml').read_text())
-                 if task['name'] in ['Install original desktop shell', 'Render desktop shell preferences']]
+                 if task.get('ansible.builtin.import_tasks') == 'desktop-trees.yml'
+                 or task['name'] == 'Render desktop shell preferences']
         tasks.append({'name': 'Simulate a later validation failure',
                       'ansible.builtin.assert': {'that': [False]},
                       'when': 'refresh_test_fail | default(false) | bool'})
         (role / 'tasks/main.yml').write_text(yaml.safe_dump(tasks))
         profile = directory / 'profile'
-        profile.mkdir()
+        (profile / 'shell').mkdir(parents=True)
+        (profile / 'lock').mkdir()
         runtime = directory / 'runtime'
         if runtime_exists:
             runtime.mkdir()
@@ -307,8 +314,6 @@ else:
         if not Path(executable).exists():
             self.skipTest('ansible-playbook is required for shell refresh regression')
         _, playbook, _, environment = fixture
-        # Ansible copies each shell component separately; allow for the control
-        # center components as well as the handler's supervised restart wait.
         return subprocess.run([executable, '-i', 'localhost,', '-c', 'local', str(playbook), *options],
                               env=environment, capture_output=True, text=True, timeout=90)
 
@@ -327,10 +332,46 @@ else:
 
     def test_shell_refresh_check_mode_does_not_restart(self):
         fixture = self.shell_refresh_fixture('check')
-        preview = self.run_shell_refresh(fixture, '--check')
+        preview = self.run_shell_refresh(fixture, '--check', '--diff')
         self.assertEqual(preview.returncode, 0, preview.stdout + preview.stderr)
+        self.assertIn('TASK [refresh : Install original desktop shell]', preview.stdout)
         self.assertFalse(fixture[2].exists())
         self.assertFalse((fixture[0] / 'profile/preferences.json').exists())
+        self.assertFalse((fixture[0] / 'profile/shell/shell.qml').exists())
+
+    def test_shell_deployment_repairs_managed_files_and_preserves_user_files(self):
+        fixture = self.shell_refresh_fixture('drift')
+        applied = self.run_shell_refresh(fixture)
+        self.assertEqual(applied.returncode, 0, applied.stdout + applied.stderr)
+        directory, _, events, _ = fixture
+        profile = directory / 'profile'
+        shell = profile / 'shell/shell.qml'
+        original = shell.read_bytes()
+        metadata = shell.stat()
+        shell.write_bytes(bytes([original[0] ^ 1]) + original[1:])
+        os.utime(shell, ns=(metadata.st_atime_ns, metadata.st_mtime_ns))
+        shared = profile / 'shell/shared/ClockSource.qml'
+        shared.unlink()
+        taskbar = profile / 'shell/Taskbar.qml'
+        taskbar.chmod(0o600)
+        unrelated = profile / 'shell/local-notes.txt'
+        unrelated.write_text('User-owned file\n')
+
+        repaired = self.run_shell_refresh(fixture)
+        self.assertEqual(repaired.returncode, 0, repaired.stdout + repaired.stderr)
+        self.assertEqual(shell.read_bytes(), original)
+        self.assertEqual(shared.read_bytes(), (ROLE / 'files/shared/ClockSource.qml').read_bytes())
+        self.assertEqual(taskbar.stat().st_mode & 0o777, 0o644)
+        self.assertEqual(unrelated.read_text(), 'User-owned file\n')
+        shell_events = events.read_text()
+        self.assertEqual(sum('kill' in json.loads(line) for line in shell_events.splitlines()), 2)
+
+        lock = profile / 'lock/shell.qml'
+        lock.unlink()
+        repaired = self.run_shell_refresh(fixture)
+        self.assertEqual(repaired.returncode, 0, repaired.stdout + repaired.stderr)
+        self.assertEqual(lock.read_bytes(), (ROLE / 'files/lock/shell.qml').read_bytes())
+        self.assertEqual(events.read_text(), shell_events)
 
     def test_shell_refresh_without_running_desktop_succeeds(self):
         for runtime_exists in [False, True]:

@@ -1,0 +1,81 @@
+---
+- name: Find rsync for local deployments
+  ansible.builtin.stat:
+    path: /usr/bin/rsync
+    follow: true
+    get_attributes: false
+    get_checksum: false
+    get_mime: false
+  register: desktop_rsync
+  when:
+    - ansible_connection == 'local'
+    - not ansible_check_mode
+    - not ansible_diff_mode
+
+- name: Synchronize managed desktop directories
+  when: desktop_rsync.stat.executable | default(false)
+  vars:
+    desktop_rsync_argv:
+      - /usr/bin/rsync
+      - --recursive
+      - --links
+      - --checksum
+      - --perms
+      - --owner
+      - --group
+      - --chmod=D755,F644
+      - "--chown={{ archsetup_desktop_user }}:{{ desktop_group }}"
+      - --itemize-changes
+      - --
+  block:
+    - name: Synchronize animated Wayland lock screen
+      ansible.builtin.command:
+        argv: "{{ desktop_rsync_argv + [role_path ~ '/files/lock/', desktop_root ~ '/lock/'] }}"
+        expand_argument_vars: false
+      register: desktop_synced_lock
+      changed_when: desktop_synced_lock.stdout | length > 0
+
+    - name: Synchronize desktop shell and shared settings readers
+      ansible.builtin.command:
+        argv: "{{ desktop_rsync_argv + [role_path ~ '/files/' ~ item.src ~ '/', desktop_root ~ '/' ~ item.dest ~ '/'] }}"
+        expand_argument_vars: false
+      loop:
+        - {src: shell, dest: shell}
+        - {src: shared, dest: shell/shared}
+        - {src: shared, dest: lock/shared}
+      loop_control:
+        label: "{{ item.dest }}"
+      register: desktop_synced_shell
+      changed_when: desktop_synced_shell.stdout | length > 0
+      notify: Refresh running ArchSetup shell
+
+- name: Copy managed desktop directories with Ansible
+  when: not (desktop_rsync.stat.executable | default(false))
+  block:
+    - name: Install original desktop shell
+      ansible.builtin.copy:
+        src: shell/
+        dest: "{{ desktop_root }}/shell/"
+        owner: "{{ archsetup_desktop_user }}"
+        group: "{{ desktop_group }}"
+        mode: '0644'
+      notify: Refresh running ArchSetup shell
+
+    - name: Install animated Wayland lock screen
+      ansible.builtin.copy:
+        src: lock/
+        dest: "{{ desktop_root }}/lock/"
+        owner: "{{ archsetup_desktop_user }}"
+        group: "{{ desktop_group }}"
+        mode: '0644'
+
+    - name: Install shared settings readers in both Quickshell configurations
+      ansible.builtin.copy:
+        src: shared/
+        dest: "{{ desktop_root }}/{{ item }}/shared/"
+        owner: "{{ archsetup_desktop_user }}"
+        group: "{{ desktop_group }}"
+        mode: '0644'
+        directory_mode: '0755'
+      loop: [shell, lock]
+      notify: Refresh running ArchSetup shell
