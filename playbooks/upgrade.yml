@@ -7,6 +7,12 @@
     - role: preflight
       tags: [always, preflight]
   tasks:
+    - name: Prepare the official repository for Steam
+      ansible.builtin.import_role:
+        name: desktop
+        tasks_from: steam-repository
+        public: false
+
     - name: Perform a full system upgrade
       community.general.pacman:
         update_cache: true

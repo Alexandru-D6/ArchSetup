@@ -1,0 +1,18 @@
+---
+- name: Enable the Steam package source before a full upgrade
+  when: archsetup_desktop_install_steam | bool
+  block:
+    - name: Read configured pacman repositories
+      ansible.builtin.command: pacman-conf --repo-list
+      register: desktop_pacman_repositories
+      changed_when: false
+      check_mode: false
+
+    - name: Enable the official multilib repository
+      ansible.builtin.blockinfile:
+        path: /etc/pacman.conf
+        marker: "# {mark} ARCHSETUP MULTILIB"
+        block: |
+          [multilib]
+          Include = /etc/pacman.d/mirrorlist
+      when: "'multilib' not in desktop_pacman_repositories.stdout_lines"

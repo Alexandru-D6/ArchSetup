@@ -45,6 +45,9 @@ archsetup_desktop_code_editor: codium.desktop
 archsetup_desktop_install_vscodium: true
 archsetup_desktop_vscodium_revision: cb216480bfa3052df6abece2c8637ff5c1d1c18b
 archsetup_desktop_install_godot: false
+archsetup_desktop_install_steam: true
+# Set a package list to override automatic graphics library selection for Steam.
+archsetup_desktop_steam_graphics_packages: null
 archsetup_desktop_text_editor: org.xfce.mousepad.desktop
 archsetup_desktop_office: libreoffice-startcenter.desktop
 archsetup_desktop_ocr_language: eng

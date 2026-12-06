@@ -1,0 +1,50 @@
+---
+- name: Check that the Steam package is available from the local multilib database
+  ansible.builtin.command: pacman --sync --info multilib/steam
+  register: desktop_steam_package
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Require multilib metadata before installing Steam
+  ansible.builtin.assert:
+    that: desktop_steam_package.rc == 0
+    fail_msg: >-
+      Steam requires the multilib repository. Run
+      ./setup.sh upgrade --ask-become-pass with the same desktop profile,
+      then repeat this command.
+
+- name: Read the kernel drivers for the available graphics devices
+  ansible.builtin.shell: |
+    for driver in /sys/class/drm/renderD*/device/driver; do
+      [ -L "$driver" ] || continue
+      target=$(readlink "$driver") || exit 1
+      printf '%s\n' "${target##*/}"
+    done
+  register: desktop_steam_gpu_drivers
+  changed_when: false
+  check_mode: false
+  when: archsetup_desktop_steam_graphics_packages is none
+
+- name: Add Steam graphics libraries to the official package transaction
+  ansible.builtin.set_fact:
+    desktop_missing_packages: >-
+      {{ (desktop_missing_packages + steam_graphics_packages)
+      | difference(ansible_facts.packages.keys() | list) | sort }}
+  vars:
+    steam_mesa_drivers:
+      amdgpu: vulkan-radeon
+      i915: vulkan-intel
+      xe: vulkan-intel
+      nouveau: vulkan-nouveau
+      virtio_gpu: vulkan-virtio
+    steam_vulkan_drivers: >-
+      {{ steam_mesa_drivers | combine({'nvidia': 'nvidia-utils'}
+      if 'nvidia-utils' in ansible_facts.packages else {}) }}
+    steam_vulkan_packages: >-
+      {{ desktop_steam_gpu_drivers.stdout_lines | intersect(steam_vulkan_drivers.keys() | list)
+      | map('extract', steam_vulkan_drivers) | unique | list or ['vulkan-swrast'] }}
+    steam_graphics_packages: >-
+      {{ archsetup_desktop_steam_graphics_packages if archsetup_desktop_steam_graphics_packages is not none
+      else steam_vulkan_packages + (steam_vulkan_packages | map('regex_replace', '^', 'lib32-') | list)
+      + (['lib32-mesa'] if steam_vulkan_packages != ['nvidia-utils'] else []) }}

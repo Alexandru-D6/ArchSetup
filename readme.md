@@ -37,6 +37,9 @@ cd ArchSetup
 sudo is not installed yet, run bootstrap as root, configure sudo access for your
 regular user, then return to that user for the remaining steps. `upgrade` performs
 a full Arch upgrade; desktop installation does not refresh package databases.
+For Steam, `upgrade` enables and synchronizes Arch's `multilib` repository. To skip
+Steam, pass `-e archsetup_desktop_install_steam=false` or a profile with that setting
+to `upgrade`, `check`, `install`, and `verify`.
 
 The current desktop configuration targets **Hyprland 0.56.x and 0.57.x**. Installation stops
 if the installed compositor is outside those series; a newer series needs project
@@ -108,6 +111,11 @@ The installer installs missing command-line tools and official desktop packages
 in one pacman transaction. It creates `~/.config/archsetup`, registers the desktop
 session, and configures Greetd for the next boot. Your existing `~/.config/hypr` is retained.
 Browser web/HTML associations are updated to Brave.
+
+Steam is included by default. The installer selects OpenGL and Vulkan userspace
+packages for the detected GPU drivers. Set `archsetup_desktop_steam_graphics_packages`
+in your profile to supply package names for a custom graphics setup. Open Steam from
+the app launcher to sign in and complete its first launch.
 
 The desktop role also installs Tailscale from Arch's official repository, enables
 `tailscaled.service`, and grants the desktop user operator access. Sign in from
@@ -239,6 +247,7 @@ the recorded Greetd configuration backup if needed. See
 
 Update this repository on the target computer, retain your machine profile, then
 repeat **check → install → verify** with the same profile on all three commands.
+Run `upgrade` before this sequence when installing Steam for the first time.
 Installation includes desktop dependencies.
 Log out and back in to refresh all desktop components; reboot for changes to the
 boot login flow. Reapplying an unchanged installation should report `changed=0`.

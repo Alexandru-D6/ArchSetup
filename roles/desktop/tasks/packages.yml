@@ -22,6 +22,10 @@
     desktop_missing_packages: >-
       {{ desktop_official_packages | difference(ansible_facts.packages.keys() | list) | sort }}
 
+- name: Prepare missing Steam packages
+  ansible.builtin.import_tasks: steam-packages.yml
+  when: "'steam' in desktop_missing_packages"
+
 - name: Check maintenance only when packages or application builds need installation
   ansible.builtin.import_tasks: package-maintenance.yml
   when: desktop_missing_packages | length > 0 or desktop_build_brave | bool or desktop_build_vscodium | bool
