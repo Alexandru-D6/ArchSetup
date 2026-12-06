@@ -1,9 +1,10 @@
 ---
+- name: Identify the desktop account
+  ansible.builtin.import_tasks: account.yml
+
 - name: Validate desktop inputs
   ansible.builtin.assert:
     that:
-      - archsetup_desktop_user is match('^[a-z_][a-z0-9_-]*$')
-      - archsetup_desktop_user != 'root'
       - archsetup_desktop_browser is match('^[A-Za-z0-9_.-]+\.desktop$')
       - archsetup_desktop_code_editor is match('^[A-Za-z0-9_.-]+\.desktop$')
       - archsetup_desktop_text_editor is match('^[A-Za-z0-9_.-]+\.desktop$')
@@ -13,27 +14,7 @@
       - archsetup_desktop_theme in ['rose', 'material']
       - archsetup_desktop_lock_seconds | int > 0
       - archsetup_desktop_dpms_seconds | int > archsetup_desktop_lock_seconds | int
-    fail_msg: Set a regular desktop user, desktop-entry application IDs, a supported color theme and valid idle timeouts.
-
-- name: Resolve the desktop account
-  ansible.builtin.getent:
-    database: passwd
-    key: "{{ archsetup_desktop_user }}"
-
-- name: Resolve account paths
-  ansible.builtin.set_fact:
-    desktop_home: "{{ ansible_facts.getent_passwd[archsetup_desktop_user][4] }}"
-    desktop_group: "{{ ansible_facts.getent_passwd[archsetup_desktop_user][2] }}"
-    desktop_runtime_dir: "/run/user/{{ ansible_facts.getent_passwd[archsetup_desktop_user][1] }}"
-
-- name: Require a shell-safe absolute account home
-  ansible.builtin.assert:
-    that: desktop_home is match('^/[A-Za-z0-9_./-]+$')
-    fail_msg: This profile requires an absolute home path without whitespace or shell metacharacters.
-
-- name: Set isolated configuration path
-  ansible.builtin.set_fact:
-    desktop_root: "{{ desktop_home }}/.config/archsetup"
+    fail_msg: Set desktop-entry application IDs, a supported color theme and valid idle timeouts.
 
 - name: Check existing profile ownership
   ansible.builtin.stat:

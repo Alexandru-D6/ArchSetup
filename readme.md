@@ -14,10 +14,9 @@ For new desktop UI and managed app themes, see the [desktop style guide](docs/de
 
 ## Install the desktop after cloning
 
-Use **check → install → verify** with the same desktop profile for all three
-commands. Each covers the base command-line tools and the enabled desktop profile.
-`check` previews changes; `install` applies them; `verify` inspects the installed
-state. Only bootstrap/install/upgrade install packages.
+Use **check → install → verify** to set up the desktop for your regular account.
+`check` previews changes, `install` applies them, and `verify` inspects the
+installed state. Pass the same profile to each command if you use one.
 
 ### 1. Prepare the computer
 
@@ -43,15 +42,14 @@ The current desktop configuration targets **Hyprland 0.56.x and 0.57.x**. Instal
 if the installed compositor is outside those series; a newer series needs project
 compatibility work before proceeding.
 
-### 2. Create your machine profile
+### 2. Customize your machine profile (optional)
 
-Create a profile for the currently logged-in regular user:
+To override the defaults, create a profile and add
+`-e @inventory/profiles/my-desktop.yml` to each command below:
 
 ```bash
 cat > inventory/profiles/my-desktop.yml <<EOF
 ---
-archsetup_desktop_enabled: true
-archsetup_desktop_user: "$(id -un)"
 archsetup_desktop_browser: brave-browser.desktop
 archsetup_desktop_install_brave: true
 archsetup_desktop_quickshell_package: quickshell
@@ -66,6 +64,8 @@ archsetup_desktop_monitors:
 EOF
 ```
 
+Set `archsetup_desktop_user` in the profile to target another existing account.
+
 This uses NetworkManager for Wi-Fi, Ethernet and VPN, detects monitors automatically,
 installs Brave when missing, and boots to Hyprlock. Ansible installs NetworkManager
 before disabling competing managers, imports supported iwd Wi-Fi profiles, and
@@ -77,17 +77,16 @@ The supplied input defaults use US keyboard variants, Alt+Shift layout switching
 and flat mouse acceleration. Review [desktop defaults](roles/desktop/defaults/main.yml)
 and override `archsetup_desktop_input` in your profile if needed.
 
-**Already using LittleArchy?** Skip profile creation and replace
-`my-desktop.yml` with `LittleArchy.yml` in every command below. That profile is for
-user `alex` and selects Brave, Godot, automatic monitors, and disabled animations.
+**Already using LittleArchy?** Pass `-e @inventory/profiles/LittleArchy.yml`.
+That profile is for user `alex` and selects Brave, Godot, automatic monitors,
+and disabled animations.
 Set `archsetup_desktop_install_godot: true` to install Godot in any other desktop
 profile, or set it to `false` to skip Godot on LittleArchy.
 
 ### 3. Preview changes
 
 ```bash
-./setup.sh check \
-  -e @inventory/profiles/my-desktop.yml --ask-become-pass
+./setup.sh check --ask-become-pass
 ```
 
 Review the diff before applying. Check mode predicts package installation; it does
@@ -102,12 +101,12 @@ will not stop your current graphical session.
 ### 4. Install
 
 ```bash
-./setup.sh install \
-  -e @inventory/profiles/my-desktop.yml --ask-become-pass
+./setup.sh install --ask-become-pass
 ```
 
-The installer creates `~/.config/archsetup`, registers the desktop session, and
-configures Greetd for the next boot. Your existing `~/.config/hypr` is retained.
+The installer installs missing command-line tools and official desktop packages
+in one pacman transaction. It creates `~/.config/archsetup`, registers the desktop
+session, and configures Greetd for the next boot. Your existing `~/.config/hypr` is retained.
 Browser web/HTML associations are updated to Brave.
 
 The desktop role also installs Tailscale from Arch's official repository, enables
@@ -143,8 +142,7 @@ The same check protects the standalone network migration. See
 ### 5. Verify and reboot
 
 ```bash
-./setup.sh verify \
-  -e @inventory/profiles/my-desktop.yml --ask-become-pass
+./setup.sh verify --ask-become-pass
 ```
 
 Continue only after verification succeeds. Save your work, note any Greetd backup
@@ -252,37 +250,11 @@ the invoking regular user builds the apps. Add `--check` to compare versions and
 the upgrade. User wallpaper/theme choices and `overrides.lua` are retained. See the
 [desktop guide](docs/hyprland-desktop.md) for configuration details and feature limits.
 
-## Optional command-line tools
+## Customize the package list
 
-To install the additional command-line tool set without enabling the desktop, run:
-
-```bash
-./setup.sh bootstrap
-./setup.sh check
-./setup.sh install
-./setup.sh verify
-```
-
-`bootstrap` installs Git, Python, Ansible, and sudo if missing. Because Arch only
-supports full upgrades, that initial prerequisite installation uses `pacman -Syu`.
-`install` does not refresh package databases or upgrade packages; it only ensures the
-declared tools are present. Use `./setup.sh upgrade` separately for a deliberate
-full system upgrade. The upgrade command shows Pacman’s output and package version
-changes. Supply normal Ansible options after each command, such as
-`./setup.sh install --ask-become-pass`.
-
-Run bootstrap as root when sudo is not yet installed. Later commands can run as a
-regular sudo-enabled user. The first `install` needs current package metadata; if
-pacman cannot install a missing tool because the local metadata is stale, run the
-explicit upgrade command and retry.
-
-To change the tool set, edit
-[inventory/group_vars/all.yml](inventory/group_vars/all.yml). Removing a name from
-the installation list leaves an already installed package in place. To uninstall a
-package, add it to `archsetup_cli_packages_absent` and run `./setup.sh install`.
-The removal list takes precedence, so adding `zip` there removes it even if it is
-also included in the default installation list. Removal uses pacman's normal
-dependency checks and preserves modified package configuration as `.pacsave`.
+Edit the list of base packages in
+[inventory/group_vars/all.yml](inventory/group_vars/all.yml).
+Uninstall packages separately with pacman.
 
 
 ## Disposable Arch VM

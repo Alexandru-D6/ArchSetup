@@ -1,6 +1,5 @@
 ---
 # Explicit profile: ./setup.sh check -e @inventory/profiles/alex-desktop.yml
-archsetup_desktop_enabled: true
 archsetup_desktop_user: alex
 archsetup_desktop_manage_tailscale: true
 # Preserve the currently installed provider instead of replacing it implicitly.

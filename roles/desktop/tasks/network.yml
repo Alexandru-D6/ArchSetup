@@ -1,4 +1,7 @@
 ---
+- name: Resolve the desktop account for Wi-Fi controls
+  ansible.builtin.import_tasks: account.yml
+
 - name: Detect installed network managers
   ansible.builtin.package_facts:
     manager: pacman
@@ -20,22 +23,17 @@
 - name: Apply the network migration
   ansible.builtin.import_tasks: network-migration.yml
 
-- name: Resolve the desktop account for Wi-Fi controls
-  ansible.builtin.getent:
-    database: passwd
-    key: "{{ archsetup_desktop_user }}"
-
 - name: Inspect the installed desktop profile
   ansible.builtin.stat:
-    path: "{{ ansible_facts.getent_passwd[archsetup_desktop_user][4] }}/.config/archsetup/.managed"
+    path: "{{ desktop_root }}/.managed"
   register: desktop_network_profile
 
 - name: Update existing desktop Wi-Fi controls to NetworkManager
   ansible.builtin.copy:
     src: "{{ item.src }}"
-    dest: "{{ ansible_facts.getent_passwd[archsetup_desktop_user][4] }}/.config/archsetup/{{ item.dest }}"
+    dest: "{{ desktop_root }}/{{ item.dest }}"
     owner: "{{ archsetup_desktop_user }}"
-    group: "{{ ansible_facts.getent_passwd[archsetup_desktop_user][2] }}"
+    group: "{{ desktop_group }}"
     mode: '0644'
   loop:
     - {src: desktop_wifi.py, dest: bin/desktop_wifi.py}

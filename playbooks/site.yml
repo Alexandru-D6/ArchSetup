@@ -1,13 +1,10 @@
 ---
-- name: Configure local Arch Linux command-line environment
+- name: Install the ArchSetup desktop
   hosts: localhost
   gather_facts: true
   become: true
   roles:
     - role: preflight
       tags: [always, preflight]
-    - role: packages
-      tags: [packages, cli]
-
     - role: desktop
       tags: [desktop]

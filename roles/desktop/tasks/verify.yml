@@ -1,6 +1,5 @@
 ---
-- name: Verify enabled desktop
-  when: archsetup_desktop_enabled | bool
+- name: Verify desktop installation
   block:
     - name: Resolve configuration paths and verify adoption state
       ansible.builtin.import_tasks: preflight.yml
@@ -9,13 +8,14 @@
       ansible.builtin.package_facts:
         manager: pacman
 
-    - name: Verify desktop dependencies
+    - name: Determine the desktop package set
+      ansible.builtin.import_tasks: package-set.yml
+
+    - name: Verify required packages
       ansible.builtin.assert:
         that: item in ansible_facts.packages
-      loop: >-
-        {{ archsetup_desktop_packages
-        + (['godot'] if (archsetup_desktop_install_godot | bool) else [])
-        + (archsetup_desktop_login_packages if (archsetup_desktop_manage_login | bool) else []) }}
+        fail_msg: "Required package '{{ item }}' is not installed. Run ./setup.sh install."
+      loop: "{{ desktop_official_packages }}"
 
     - name: Inspect NetworkManager ownership and competing services
       ansible.builtin.script: desktop-network-migrate --check

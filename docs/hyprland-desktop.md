@@ -1,7 +1,7 @@
 # Hyprland desktop
 
-ArchSetup provides an opt-in desktop role and an independent Material-inspired
-Quickshell configuration. It uses native Hyprland Lua (0.56.x and 0.57.x), a top taskbar,
+ArchSetup installs Hyprland and a Material-inspired Quickshell configuration.
+It uses native Hyprland Lua (0.56.x and 0.57.x), a top taskbar,
 window previews, quick settings, notification history, Fuzzel, clipboard history,
 screenshots, Greetd, an animated Quickshell lock screen and a Hyprlock fallback. No upstream AI source or provider integration is
 included. The source reference is recorded in `desktop-source.json`.
@@ -57,10 +57,13 @@ and `~/.vscode-oss/argv.json` are preserved; changed flag files receive timestam
 backups. Fully quit and reopen VSCodium after applying the setting.
 
 ```bash
-./setup.sh check -e @inventory/profiles/alex-desktop.yml --ask-become-pass
-./setup.sh install -e @inventory/profiles/alex-desktop.yml --ask-become-pass
-./setup.sh verify -e @inventory/profiles/alex-desktop.yml --ask-become-pass
+./setup.sh check --ask-become-pass
+./setup.sh install --ask-become-pass
+./setup.sh verify --ask-become-pass
 ```
+
+The commands use your regular account by default. Pass
+`-e @inventory/profiles/alex-desktop.yml` to apply that profile's settings.
 
 An existing unmanaged Greetd configuration or profile requires explicit adoption:
 add `-e archsetup_desktop_adopt=true` to the reviewed check/apply invocation.
@@ -124,16 +127,15 @@ sudo ansible-playbook playbooks/desktop-network.yml -e @inventory/profiles/Littl
 sudo ansible-playbook playbooks/desktop-network.yml -e @inventory/profiles/LittleArchy.yml
 ```
 
-For another account, supply `archsetup_desktop_enabled=true` and
-`archsetup_desktop_user=ACCOUNT`. Defaults use automatic monitor discovery.
+For another account, supply `-e archsetup_desktop_user=ACCOUNT`.
+Defaults use automatic monitor discovery.
 Browser choice is `archsetup_desktop_browser=ID.desktop`. The account must already
 exist and have a working login password before graphical login is tested.
 The role does not create users, reset passwords or install graphics drivers.
 
-Ordinary `apply` also supports the opt-in profile. Without the enablement variable,
-all desktop tasks are skipped. Configuration-only reapplication can proceed while
-updates are pending when all required packages and selected applications are already
-installed. If desktop or network dependencies are missing, or Brave/VSCodium needs
+Configuration-only reapplication can proceed while updates are pending when all
+required packages and selected applications are already installed. If official
+packages are missing, or Brave/VSCodium needs
 to be built, pending upgrades stop installation with the command
 `./setup.sh upgrade --ask-become-pass`. Package updates remain explicit.
 Never use `pacman -Sy` alone. Test a full upgrade before advancing beyond the
@@ -574,8 +576,7 @@ system snapshot for stack rollback.
 Lua candidates are parsed before replacing the managed compositor file; invalid
 candidates leave the existing file intact.
 
-`verify` checks the base packages and, with an enabled desktop profile, performs
-read-only desktop checks for package presence, required files,
+`verify` performs read-only desktop checks for package presence, required files,
 the selected VSCodium keyring backend, compositor parsing and login-manager
 enablement. It does not authenticate on your behalf or prove suspend/resume
 behavior. Session processes are launched once per
@@ -603,7 +604,6 @@ python tests/desktop/render.py /tmp/archsetup-preview
 Hyprland --verify-config --config /tmp/archsetup-preview/hyprland.lua
 ansible-playbook playbooks/site.yml --syntax-check
 ansible-playbook playbooks/verify.yml --syntax-check
-ansible-playbook tests/desktop/disabled.yml --check
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Basic QML_XHR_ALLOW_FILE_READ=1 \
   /usr/lib/qt6/bin/qmltestrunner -input tests/desktop/qml -o -,txt
 ```

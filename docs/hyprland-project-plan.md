@@ -164,8 +164,8 @@ Do not remove unrelated existing applications or personal credentials globally.
 
 ## Planned Ansible implementation
 
-Extend the existing local execution model and idempotency contract. Desktop is
-opt-in, disabled by default; the existing CLI playbook behavior must remain intact.
+Extend the local execution model and idempotency contract. Provision the desktop
+and its command-line tools together by default.
 
 | Planned component | Responsibility |
 | --- | --- |
@@ -212,7 +212,7 @@ defaults unless a demonstrated integration change is necessary.
 | ID | Depends on | Deliverable and completion evidence |
 | --- | --- | --- |
 | H1 | — | Compatibility/source spike: immutable upstream SHA, package manifest, licenses, retained QML graph and AI removal patch; a minimal shell loads without errors |
-| H2 | H1 | Optional roles and configuration ownership/adoption support; check mode changes nothing, CLI-only runs unchanged |
+| H2 | H1 | Desktop provisioning with configuration ownership and adoption support. Check mode previews changes without applying them. |
 | H3 | H2 | Hyprland session, correct pointer/keyboard/browser, monitor fallback, basic bindings and portal/Polkit; login from TTY works and compositor reports no config errors |
 | H4 | H3 | Taskbar, launcher, overview, notification center, quick settings and utility actions; all shortcuts and click actions exercised |
 | H5 | H4 | Shared theme, wallpaper, fonts, scaling, hotplug and accessibility; visual checks at required scales, no missing icons or clipped text |

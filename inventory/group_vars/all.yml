@@ -1,6 +1,5 @@
 ---
-# Official Arch packages installed by `./setup.sh install`.
-# Removing a name from this list does not uninstall it; use the removal list below.
+# Base packages included in every desktop installation.
 archsetup_cli_packages:
   - base-devel
   - bash-completion
@@ -25,11 +24,3 @@ archsetup_cli_packages:
   - wget
   - which
   - vim
-
-# Packages that `./setup.sh install` must remove. List a package here only after
-# reviewing pacman's transaction. This list takes precedence if a package is also
-# in archsetup_cli_packages. Pacman retains modified configuration as a .pacsave
-# file and refuses removals needed by another installed package.
-archsetup_cli_packages_absent: [
-  zip
-]

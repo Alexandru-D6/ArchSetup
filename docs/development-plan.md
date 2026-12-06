@@ -37,8 +37,8 @@ The implementation must meet these requirements:
   then makes no changes. Files explicitly designated as user-owned are preserved.
 - Repeated execution does not duplicate configuration entries, recreate users,
   regenerate credentials, or restart healthy services unnecessarily.
-- Configuration changes, package removals, and upgrades have explicit inputs.
-  Removing a package name from an installation list does not uninstall it.
+- Configuration changes and upgrades have explicit inputs. Package removal is
+  handled directly with pacman.
 - Failures produce a nonzero exit status and useful recovery instructions.
   A rerun converges after a recoverable failure; it must not hide an incomplete
   operation behind a generic "setup completed" marker.
@@ -142,7 +142,7 @@ passwords, and never supply a shared default password.
 | Preflight | Validate OS, variables, privileges, dependencies, and package-manager availability. | Read-only checks; stop with a specific explanation for invalid inputs. |
 | Users | Ensure the selected user, groups, home, and sudo policy exist. | Preserve existing passwords and unrelated group membership; validate sudo configuration before replacing it. |
 | Base system | Manage explicitly selected hostname, timezone, locale, and console keyboard settings. | Compare actual state; regenerate derived configuration only when needed. |
-| Packages | Install declared official-repository packages. | Use `community.general.pacman` with `state: present`; make removals a separate explicit list. |
+| Packages | Install declared official-repository packages. | Use `community.general.pacman` with `state: present`. |
 | Dotfiles | Deploy selected files and application settings. | Use content-aware copy/template tasks with explicit ownership and permissions. |
 | Services | Enable and start selected system services. | Use desired service state and handlers for necessary reloads or restarts. |
 
@@ -226,7 +226,7 @@ Milestones 1 through 4 deliver the first CLI-and-dotfiles release; 5 and 6 exten
 | --- | --- | --- |
 | 1. Foundation | Inventory, variables, dependency declarations, wrapper, bootstrap, preflight, and lint configuration. | A minimal Arch VM can bootstrap; repeating bootstrap skips satisfied prerequisites; invalid inputs fail clearly. |
 | 2. First useful setup | Users, base settings, a small declared CLI package list, shell/Git dotfiles, and selected services. | Provision a fresh VM successfully; the immediate second apply reports no changes. |
-| 3. Lifecycle and recovery | Check/verify commands, full-upgrade playbook, adoption backups, explicit removals, and recovery documentation. | Managed drift is repaired; a preview does not mutate the target; a recoverable interrupted run converges. |
+| 3. Lifecycle and recovery | Check/verify commands, full-upgrade playbook, adoption backups, and recovery documentation. | Managed drift is repaired; a preview does not mutate the target; a recoverable interrupted run converges. |
 | 4. First release readiness | Automated checks, reproducible VM test procedure, usage examples, and troubleshooting. | A fresh machine can follow the README from repository acquisition through a verified second run. |
 | 5. Personal workstation | Chosen desktop or window manager, development tools, and machine-specific features. | Selected profile starts successfully after reboot; rerun remains idempotent. |
 | 6. Optional sources | Only required AUR packages, external repositories, or direct-download applications. | Repeating setup skips already satisfied installs/builds; changes to declared versions take effect predictably. |

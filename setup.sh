@@ -11,10 +11,10 @@ Usage: ./setup.sh <command> [Ansible options]
 
 Commands:
   bootstrap  Install Ansible prerequisites and the declared collections.
-  check      Preview packages and any enabled desktop profile.
-  install    Install packages and any enabled desktop profile.
+  check      Preview desktop installation and configuration.
+  install    Install and configure the desktop.
   upgrade    Perform a full Arch system upgrade with detailed output.
-  verify     Check packages and any enabled desktop profile.
+  verify     Check the desktop installation.
 EOF
 }
 

@@ -673,7 +673,7 @@ ssh -F /dev/null -p 2223 -i vm/keys/archsetup_vm_ed25519 \
 ```
 
 VM repo is `/home/archsetup/desktop-test`. Apply options:
-`-e archsetup_desktop_enabled=true -e archsetup_desktop_user=archsetup
+`-e archsetup_desktop_user=archsetup
 -e archsetup_desktop_browser=firefox.desktop`.
 Login management is enabled; Greetd is enabled for next boot, no autologin.
 Logs include /tmp/desktop-second.log and /tmp/hyprland-test.log. Installed test stack:

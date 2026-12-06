@@ -35,6 +35,7 @@ sys.exit(int(os.environ['PACKAGE_QUERY_RC']))
         pacman.chmod(0o755)
         self.variables = {
             'ansible_facts': {'packages': {name: [{}] for name in ['desktop', 'login', 'network']}},
+            'archsetup_cli_packages': [],
             'archsetup_desktop_packages': ['desktop'],
             'archsetup_desktop_login_packages': ['login'],
             'archsetup_desktop_network_packages': ['network'],
@@ -53,8 +54,8 @@ sys.exit(int(os.environ['PACKAGE_QUERY_RC']))
         tasks = []
         for original in yaml.safe_load((ROLE / 'tasks' / filename).read_text()):
             task = copy.deepcopy(original)
-            if 'ansible.builtin.package_facts' in task:
-                continue  # Supply fixture package records; retain all decision tasks.
+            if 'ansible.builtin.package_facts' in task or task.get('ansible.builtin.import_tasks') == 'account.yml':
+                continue  # Use fixture package records and isolate maintenance from account selection.
             if 'ansible.builtin.import_tasks' in task:
                 task['ansible.builtin.import_tasks'] = str(ROLE / 'tasks' / task['ansible.builtin.import_tasks'])
             if 'community.general.pacman' in task:
@@ -103,6 +104,31 @@ sys.exit(int(os.environ['PACKAGE_QUERY_RC']))
                     self.assertEqual('PACKAGE_INSTALL_REQUESTED' in result.stdout, case == 'clean_install')
                     if blocked:
                         self.assertIn('./setup.sh upgrade --ask-become-pass', result.stdout)
+
+    def test_desktop_batches_missing_cli_and_desktop_packages(self):
+        variables = copy.deepcopy(self.variables)
+        variables['archsetup_cli_packages'] = ['cli', 'desktop']
+        del variables['ansible_facts']['packages']['desktop']
+
+        for check in [False, True]:
+            with self.subTest(check=check):
+                result, queried = self.run_gate('packages.yml', variables, pending=False, check=check)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertTrue(queried)
+                self.assertEqual(result.stdout.count('PACKAGE_INSTALL_REQUESTED'), 1)
+                self.assertRegex(result.stdout, r'"packages":\s*\[\s*"cli",\s*"desktop"\s*\]')
+
+        variables['ansible_facts']['packages']['desktop'] = [{}]
+        result, queried = self.run_gate('packages.yml', variables, pending=True)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertTrue(queried)
+        self.assertNotIn('PACKAGE_INSTALL_REQUESTED', result.stdout)
+
+        variables['ansible_facts']['packages']['cli'] = [{}]
+        result, queried = self.run_gate('packages.yml', variables, pending=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(queried)
+        self.assertNotIn('PACKAGE_INSTALL_REQUESTED', result.stdout)
 
     def test_standalone_network_installation_uses_the_same_guard(self):
         for installed, pending in [(True, True), (False, True), (False, False)]:
