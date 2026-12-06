@@ -1,0 +1,74 @@
+---
+- name: Back up a pre-existing unmanaged profile once
+  ansible.builtin.command:
+    argv: [cp, -a, --, "{{ desktop_root }}", "{{ desktop_root }}.pre-archsetup"]
+    creates: "{{ desktop_root }}.pre-archsetup"
+  when:
+    - desktop_existing.results[0].stat.exists
+    - not desktop_existing.results[1].stat.exists
+    - archsetup_desktop_adopt | bool
+
+- name: Create owned configuration directories
+  ansible.builtin.file:
+    path: "{{ desktop_root }}/{{ item }}"
+    state: directory
+    owner: "{{ archsetup_desktop_user }}"
+    group: "{{ desktop_group }}"
+    mode: '0755'
+  loop: ['', shell, lock, bin, assets]
+
+- name: Install the requested desktop and lock-screen wallpapers
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ desktop_root }}/{{ item.dest }}"
+    owner: "{{ archsetup_desktop_user }}"
+    group: "{{ desktop_group }}"
+    mode: "{{ item.mode }}"
+  loop: "{{ desktop_profile_files.wallpapers }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  register: desktop_wallpapers
+  notify: Refresh running ArchSetup shell
+
+- name: Create private configuration-validation runtime directory
+  ansible.builtin.file:
+    path: "{{ desktop_root }}/.runtime-validation"
+    state: directory
+    owner: "{{ archsetup_desktop_user }}"
+    group: "{{ desktop_group }}"
+    mode: '0700'
+
+- name: Deploy shell and lock screen files
+  ansible.builtin.import_tasks: desktop-trees.yml
+
+- name: Install desktop helpers and shortcut map
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ desktop_root }}/{{ item.dest }}"
+    owner: "{{ archsetup_desktop_user }}"
+    group: "{{ desktop_group }}"
+    mode: "{{ item.mode }}"
+  loop: "{{ desktop_profile_files.helpers }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  register: desktop_installed_helpers
+
+- name: Remove retired wallpaper and font files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ desktop_root }}/assets/default-wallpaper.png"
+    - "{{ desktop_root }}/assets/README.md"
+    - "{{ desktop_root }}/assets/licenses/dots-hyprland-GPL-3.0.txt"
+    - "{{ desktop_home }}/.local/share/fonts/archsetup/GoogleSansFlex.ttf"
+    - "{{ desktop_home }}/.local/share/fonts/archsetup/OFL.txt"
+    - "{{ desktop_home }}/.local/share/fonts/archsetup/README.md"
+  register: desktop_removed_assets
+
+- name: Refresh the user font cache after removing bundled fonts
+  become_user: "{{ archsetup_desktop_user }}"
+  ansible.builtin.command:
+    argv: [fc-cache]
+  when: desktop_removed_assets.changed and not ansible_check_mode
+  changed_when: true

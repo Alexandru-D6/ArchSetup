@@ -56,8 +56,8 @@ bootstrap() {
     run_with_privilege pacman -Syu --needed -- "${missing[@]}"
   fi
 
-  ansible-galaxy collection install -r "${setup_root}/requirements.yml" \
-    -p "${setup_root}/collections"
+  cd -- "${setup_root}"
+  ansible-galaxy collection install -r requirements.yml -p collections
 }
 
 run_playbook() {

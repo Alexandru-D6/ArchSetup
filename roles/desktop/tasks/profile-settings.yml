@@ -1,0 +1,64 @@
+---
+- name: Render desktop shell preferences
+  become: true
+  become_user: "{{ archsetup_desktop_user }}"
+  ansible.builtin.template:
+    src: "{{ desktop_profile_files.preferences.src }}"
+    dest: "{{ desktop_root }}/{{ desktop_profile_files.preferences.dest }}"
+    owner: "{{ archsetup_desktop_user }}"
+    group: "{{ desktop_group }}"
+    mode: "{{ desktop_profile_files.preferences.mode }}"
+    backup: true
+  register: desktop_rendered_preferences
+  notify: Refresh running ArchSetup shell
+
+- name: Fit the native lock-screen identity badge
+  become_user: "{{ archsetup_desktop_user }}"
+  ansible.builtin.command:
+    argv: ["{{ desktop_root }}/bin/lock-visuals", identity-config]
+  register: desktop_lock_identity
+  changed_when: desktop_lock_identity.stdout == 'changed'
+  when: not ansible_check_mode
+
+- name: Render desktop configuration
+  become: true
+  become_user: "{{ archsetup_desktop_user }}"
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ desktop_root }}/{{ item.dest }}"
+    owner: "{{ archsetup_desktop_user }}"
+    group: "{{ desktop_group }}"
+    mode: "{{ item.mode }}"
+    backup: true
+    validate: "{{ desktop_root + '/bin/validate-config %s' if item.dest == 'hyprland.lua' else omit }}"
+  loop: "{{ desktop_profile_files.templates }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  register: desktop_rendered_configuration
+
+- name: Initialize user-owned desktop settings
+  ansible.builtin.copy:
+    content: "{{ {'schemaVersion': 1, 'revision': 0, 'general': {}} | to_json }}\n"
+    dest: "{{ desktop_root }}/settings.json"
+    owner: "{{ archsetup_desktop_user }}"
+    group: "{{ desktop_group }}"
+    mode: '0600'
+    force: false
+
+- name: Initialize user-owned appearance state
+  ansible.builtin.copy:
+    content: "{}\n"
+    dest: "{{ desktop_root }}/state.json"
+    owner: "{{ archsetup_desktop_user }}"
+    group: "{{ desktop_group }}"
+    mode: '0600'
+    force: false
+
+- name: Rebuild interactive input settings from preserved user overrides
+  become_user: "{{ archsetup_desktop_user }}"
+  ansible.builtin.command:
+    argv: ["{{ desktop_root }}/bin/desktop-settings"]
+    stdin: '{"operation":"sync"}'
+  register: desktop_settings_sync
+  changed_when: (desktop_settings_sync.stdout | from_json).changed | bool
+  when: not ansible_check_mode

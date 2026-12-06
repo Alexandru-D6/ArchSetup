@@ -1,0 +1,45 @@
+---
+- name: Validate rendered compositor configuration
+  ansible.builtin.command:
+    argv: [Hyprland, --verify-config, --config, "{{ desktop_root }}/hyprland.lua"]
+  environment:
+    XDG_RUNTIME_DIR: "{{ desktop_root }}/.runtime-validation"
+  become: true
+  become_user: "{{ archsetup_desktop_user }}"
+  changed_when: false
+  register: desktop_config_validation
+  failed_when: desktop_config_validation.rc != 0 or 'config ok' not in desktop_config_validation.stdout
+  when: not ansible_check_mode
+
+- name: Install Hyprlock authentication and keyring integration
+  ansible.builtin.copy:
+    src: "{{ desktop_session_files.authentication.src }}"
+    dest: "{{ desktop_session_files.authentication.dest }}"
+    owner: root
+    group: root
+    mode: "{{ desktop_session_files.authentication.mode }}"
+    backup: true
+
+- name: Record owned profile
+  ansible.builtin.copy:
+    content: "ArchSetup desktop configuration v1\n"
+    dest: "{{ desktop_root }}/.managed"
+    owner: "{{ archsetup_desktop_user }}"
+    group: "{{ desktop_group }}"
+    mode: '0644'
+
+- name: Ensure session installation directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: '0755'
+  loop: "{{ desktop_session_files.launchers | map(attribute='dest') | map('dirname') | unique | list }}"
+
+- name: Install and register the isolated desktop session
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "{{ item.mode }}"
+  loop: "{{ desktop_session_files.launchers }}"
+  loop_control:
+    label: "{{ item.dest }}"

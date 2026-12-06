@@ -199,7 +199,7 @@ class DesktopTests(unittest.TestCase):
         if executable is None:
             self.skipTest('ansible-playbook is required for the check-mode regression')
         tasks = []
-        for filename in ['configure.yml', 'login.yml', 'tailscale.yml']:
+        for filename in ['integrations.yml', 'login.yml', 'tailscale.yml']:
             tasks.extend(task for task in yaml.safe_load((ROLE / 'tasks' / filename).read_text())
                          if 'ansible.builtin.systemd_service' in task)
         self.assertEqual(len(tasks), 3)
@@ -242,15 +242,17 @@ class DesktopTests(unittest.TestCase):
         for folder in ['templates', 'defaults', 'handlers']:
             source = ROLE / folder
             shutil.copytree(source, role / folder)
+        (role / 'vars').mkdir()
+        shutil.copy2(ROLE / 'vars/main.yml', role / 'vars/main.yml')
         for asset in ['shell/shell.qml', 'shell/Taskbar.qml', 'lock/shell.qml', 'shared/ClockSource.qml']:
             destination = role / 'files' / asset
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROLE / 'files' / asset, destination)
         for filename in ['desktop-trees.yml', 'refresh-shell.yml']:
             shutil.copy2(ROLE / 'tasks' / filename, role / 'tasks' / filename)
-        tasks = [task for task in yaml.safe_load((ROLE / 'tasks/configure.yml').read_text())
-                 if task.get('ansible.builtin.import_tasks') == 'desktop-trees.yml'
-                 or task['name'] == 'Render desktop shell preferences']
+        tasks = [{'ansible.builtin.import_tasks': 'desktop-trees.yml'}]
+        tasks.extend(task for task in yaml.safe_load((ROLE / 'tasks/profile-settings.yml').read_text())
+                     if task['name'] == 'Render desktop shell preferences')
         tasks.append({'name': 'Simulate a later validation failure',
                       'ansible.builtin.assert': {'that': [False]},
                       'when': 'refresh_test_fail | default(false) | bool'})
@@ -334,7 +336,7 @@ else:
         fixture = self.shell_refresh_fixture('check')
         preview = self.run_shell_refresh(fixture, '--check', '--diff')
         self.assertEqual(preview.returncode, 0, preview.stdout + preview.stderr)
-        self.assertIn('TASK [refresh : Install original desktop shell]', preview.stdout)
+        self.assertIn('TASK [refresh : Copy desktop shell and shared settings readers]', preview.stdout)
         self.assertFalse(fixture[2].exists())
         self.assertFalse((fixture[0] / 'profile/preferences.json').exists())
         self.assertFalse((fixture[0] / 'profile/shell/shell.qml').exists())
@@ -898,8 +900,7 @@ else:
             self.skipTest('Quickshell, D-Bus tools and notify-send are required')
         fixture = self.profile / 'notification-validation'
         shutil.copytree(Path(__file__).parent / 'notifications', fixture)
-        for component in ['NotificationSource', 'VolumeSource', 'NotificationCard', 'SettingsButton']:
-            shutil.copy2(self.profile / 'shell' / f'{component}.qml', fixture)
+        shutil.copytree(self.profile / 'shell', fixture / 'components')
         result = subprocess.run(['dbus-run-session', '--', sys.executable, str(fixture / 'check.py'), str(fixture)],
                                 capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -1853,11 +1854,12 @@ else:
 
     def test_desktop_background_and_font_are_independent_of_lock_wallpaper(self):
         from PIL import Image
-        lock_wallpaper = (self.profile / 'assets/lock-wallpaper.jpg').read_bytes()
+        lock_wallpaper = (ROLE / 'files/assets/lock-wallpaper.jpg').read_bytes()
+        desktop_wallpaper = (ROLE / 'files/assets/desktop-wallpaper.jpg').read_bytes()
         self.actions.refresh_theme({})
         generated = self.profile / 'theme/wallpaper.png'
-        self.assertEqual(generated.read_bytes(), (self.profile / 'assets/desktop-wallpaper.jpg').read_bytes())
-        self.assertEqual(generated.read_bytes(), lock_wallpaper)
+        self.assertEqual(generated.read_bytes(), desktop_wallpaper)
+        self.assertEqual((self.profile / 'assets/lock-wallpaper.jpg').read_bytes(), lock_wallpaper)
         with Image.open(generated) as image:
             image.load()
             self.assertNotEqual(image.getpixel((0, 0)), image.getpixel((0, image.height - 1)))

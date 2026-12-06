@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=ArchSetup Hyprland
+Comment=Material-inspired desktop
+Exec=/usr/local/bin/archsetup-session
+Type=Application
+DesktopNames=Hyprland

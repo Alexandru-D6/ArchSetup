@@ -24,3 +24,10 @@ archsetup_cli_packages:
   - wget
   - which
   - vim
+
+# Bundled applications available in the default desktop session.
+archsetup_bundled_apps:
+  - mousepad
+  - libreoffice-fresh
+  - vlc
+  - vlc-plugin-ffmpeg

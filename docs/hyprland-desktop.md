@@ -595,6 +595,10 @@ in process logs.
 
 ## Developer validation
 
+The role's [profile file list](../roles/desktop/vars/main.yml) records which files
+the installer deploys and which paths verification expects. The preview
+renderer uses the same list for the user profile.
+
 With Python, Jinja2, PyYAML and Hyprland available:
 
 ```bash

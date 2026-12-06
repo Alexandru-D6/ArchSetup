@@ -108,6 +108,7 @@ sys.exit(int(os.environ['PACKAGE_QUERY_RC']))
     def test_desktop_batches_missing_cli_and_desktop_packages(self):
         variables = copy.deepcopy(self.variables)
         variables['archsetup_cli_packages'] = ['cli', 'desktop']
+        variables['archsetup_bundled_apps'] = ['bundled-app', 'cli']
         del variables['ansible_facts']['packages']['desktop']
 
         for check in [False, True]:
@@ -116,7 +117,7 @@ sys.exit(int(os.environ['PACKAGE_QUERY_RC']))
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertTrue(queried)
                 self.assertEqual(result.stdout.count('PACKAGE_INSTALL_REQUESTED'), 1)
-                self.assertRegex(result.stdout, r'"packages":\s*\[\s*"cli",\s*"desktop"\s*\]')
+                self.assertRegex(result.stdout, r'"packages":\s*\[\s*"bundled-app",\s*"cli",\s*"desktop"\s*\]')
 
         variables['ansible_facts']['packages']['desktop'] = [{}]
         result, queried = self.run_gate('packages.yml', variables, pending=True)
@@ -125,6 +126,7 @@ sys.exit(int(os.environ['PACKAGE_QUERY_RC']))
         self.assertNotIn('PACKAGE_INSTALL_REQUESTED', result.stdout)
 
         variables['ansible_facts']['packages']['cli'] = [{}]
+        variables['ansible_facts']['packages']['bundled-app'] = [{}]
         result, queried = self.run_gate('packages.yml', variables, pending=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertFalse(queried)

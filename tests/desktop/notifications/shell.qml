@@ -1,17 +1,18 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "components" as Desktop
 
 ShellRoot {
-    NotificationSource { id: notifications; profile: Quickshell.shellDir }
-    NotificationCard {
+    Desktop.NotificationSource { id: notifications; profile: Quickshell.shellDir }
+    Desktop.NotificationCard {
         id: card
         visible: false
         notification: notifications.notifications[0] || null
         theme: ({uiFont: "DejaVu Sans", textColor: "black", raised: "white", accent: "blue", accentText: "white"})
     }
     QtObject { id: fakeAudio; property real volume: 0.5; property bool muted: false }
-    VolumeSource {
+    Desktop.VolumeSource {
         id: volumeSource
         audio: fakeAudio
         onVolumeChanged: (percentage, muted) => notifications.notifyVolume(percentage, muted)

@@ -1,8 +1,9 @@
 ---
-- name: Combine the base tools with desktop dependencies
+- name: Combine the base tools, bundled apps, and desktop dependencies
   ansible.builtin.set_fact:
     desktop_required_packages: "{{ profile_packages | unique | list }}"
-    desktop_official_packages: "{{ (profile_packages + archsetup_cli_packages) | unique | list }}"
+    desktop_official_packages: >-
+      {{ (profile_packages + archsetup_cli_packages + (archsetup_bundled_apps | default([]))) | unique | list }}
   vars:
     profile_packages: >-
       {{ archsetup_desktop_packages

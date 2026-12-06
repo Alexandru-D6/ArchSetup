@@ -1,0 +1,41 @@
+---
+- name: Configure VSCodium to use GNOME Keyring
+  ansible.builtin.lineinfile:
+    path: "{{ desktop_home }}/.config/codium-flags.conf"
+    regexp: '^\s*--password-store(?:[= \t]+\S+)?\s*$'
+    line: --password-store=gnome-libsecret
+    create: true
+    owner: "{{ archsetup_desktop_user }}"
+    group: "{{ desktop_group }}"
+    mode: '0644'
+    backup: true
+  when: archsetup_desktop_code_editor == 'codium.desktop'
+
+- name: Set browser associations without replacing unrelated MIME entries
+  community.general.ini_file:
+    path: "{{ desktop_home }}/.config/mimeapps.list"
+    section: Default Applications
+    option: "{{ item }}"
+    value: "{{ archsetup_desktop_browser }}"
+    no_extra_spaces: true
+    owner: "{{ archsetup_desktop_user }}"
+    group: "{{ desktop_group }}"
+    mode: '0644'
+    backup: true
+  loop: [x-scheme-handler/http, x-scheme-handler/https, text/html]
+
+- name: Make NetworkManager the sole network manager
+  ansible.builtin.import_tasks: network-migration.yml
+  when: archsetup_desktop_manage_network | bool
+
+- name: Detect Bluetooth kernel support
+  ansible.builtin.stat:
+    path: /sys/class/bluetooth
+  register: desktop_bluetooth
+
+- name: Enable Bluetooth and start it only when supported
+  ansible.builtin.systemd_service:
+    name: bluetooth.service
+    enabled: true
+    state: "{{ 'started' if desktop_bluetooth.stat.exists else omit }}"
+  when: not ansible_check_mode or 'bluetooth.service' in ansible_facts.services

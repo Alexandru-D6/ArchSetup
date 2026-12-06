@@ -447,7 +447,7 @@ class SettingsTests(unittest.TestCase):
         self.apply(False)
         before = path.read_bytes(), path.stat().st_mtime_ns
         generated = (self.profile / 'settings-input.lua').read_bytes()
-        tasks = yaml.safe_load((ROLE / 'tasks/configure.yml').read_text())
+        tasks = yaml.safe_load((ROLE / 'tasks/profile-settings.yml').read_text())
         initializer = next(task for task in tasks if task['name'] == 'Initialize user-owned desktop settings')
         rebuild = next(task for task in tasks if task['name'] == 'Rebuild interactive input settings from preserved user overrides')
         playbook = self.profile / 'settings-repeat.yml'

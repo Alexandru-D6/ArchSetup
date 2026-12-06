@@ -252,7 +252,7 @@ the upgrade. User wallpaper/theme choices and `overrides.lua` are retained. See 
 
 ## Customize the package list
 
-Edit the list of base packages in
+Edit the base packages and bundled apps in
 [inventory/group_vars/all.yml](inventory/group_vars/all.yml).
 Uninstall packages separately with pacman.
 

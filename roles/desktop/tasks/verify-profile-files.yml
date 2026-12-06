@@ -1,0 +1,60 @@
+---
+- name: Inspect the managed profile and session paths
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    get_attributes: false
+    get_checksum: false
+    get_mime: false
+  vars:
+    desktop_profile_entries: >-
+      {{ desktop_profile_files.wallpapers + desktop_profile_files.helpers + desktop_profile_files.trees
+      + [desktop_profile_files.preferences] + desktop_profile_files.templates }}
+    desktop_generated_files: [.managed, settings-input.lua, theme/kitty.conf]
+  loop: >-
+    {{ ((desktop_profile_entries | map(attribute='dest') | list) + desktop_generated_files)
+    | map('regex_replace', '^', desktop_root ~ '/') | list
+    + [desktop_session_files.authentication.dest]
+    + (desktop_session_files.launchers | map(attribute='dest') | list) }}
+  register: desktop_verified_files
+
+- name: Require the managed profile and session paths
+  ansible.builtin.assert:
+    that: item.stat.exists
+  loop: "{{ desktop_verified_files.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: List the shipped shell and lock screen files
+  ansible.builtin.find:
+    paths: >-
+      {{ desktop_profile_files.trees | map(attribute='src') | unique
+      | map('regex_replace', '^', role_path ~ '/files/') | list }}
+    file_type: any
+    hidden: true
+    recurse: true
+  delegate_to: localhost
+  become: false
+  register: desktop_shipped_trees
+
+- name: List the installed shell and lock screen files
+  ansible.builtin.find:
+    paths: "{{ desktop_profile_files.trees | map(attribute='dest') | map('regex_replace', '^', desktop_root ~ '/') | list }}"
+    file_type: any
+    hidden: true
+    recurse: true
+  register: desktop_installed_trees
+
+- name: Require the contents of each managed configuration tree
+  ansible.builtin.assert:
+    that: desktop_missing_tree_files | length == 0
+    fail_msg: "Missing managed paths: {{ desktop_missing_tree_files | sort | join(', ') }}"
+  vars:
+    desktop_source_prefix: "^{{ (role_path ~ '/files/' ~ item.src ~ '/') | regex_escape }}"
+    desktop_expected_tree_files: >-
+      {{ desktop_shipped_trees.files | map(attribute='path') | select('match', desktop_source_prefix)
+      | map('regex_replace', desktop_source_prefix, desktop_root ~ '/' ~ item.dest ~ '/') | list }}
+    desktop_missing_tree_files: >-
+      {{ desktop_expected_tree_files | difference(desktop_installed_trees.files | map(attribute='path') | list) }}
+  loop: "{{ desktop_profile_files.trees }}"
+  loop_control:
+    label: "{{ item.dest }}"
