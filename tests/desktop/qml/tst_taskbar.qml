@@ -18,6 +18,11 @@ Item {
         property color accent: "#bd0056"
     }
 
+    QtObject {
+        id: editorWindow
+        property string title: ""
+    }
+
     Taskbar {
         id: bar
         width: fixture.width
@@ -50,8 +55,11 @@ Item {
         function init() {
             fixture.width = 1280;
             bar.activeWorkspace = 14;
-            bar.workspaces = [{id: 14, toplevels: {values: [{}]}}];
-            bar.scratchWindows = 1;
+            editorWindow.title = "Draft <notes>";
+            bar.workspaces = [
+                {id: 14, toplevels: {values: [editorWindow]}},
+                {id: -99, name: "special:scratch", toplevels: {values: [{title: "Scratch terminal"}]}}
+            ];
             bar.trayItems = Array.from({length: 12}, (_, index) => ({title: "Tray item " + index, icon: "", onlyMenu: true}));
             workspace.clear(); overview.clear(); scratch.clear(); timeTools.clear(); controls.clear(); menus.clear();
             waitForRendering(bar);
@@ -71,6 +79,29 @@ Item {
             compare(timeTools.count, 1);
             mouseClick(findChild(bar, "taskbar-controls"));
             compare(controls.count, 1);
+        }
+
+        function test_workspace_tooltips_follow_window_titles() {
+            const occupied = findChild(bar, "taskbar-workspace-14");
+            mouseMove(occupied, occupied.width / 2, occupied.height / 2);
+            tryCompare(bar, "tooltipText", "Workspace 14, 1 window open\n• Draft <notes>");
+
+            editorWindow.title = "Meeting notes";
+            compare(bar.tooltipText, "Workspace 14, 1 window open\n• Meeting notes");
+            bar.workspaces = [
+                {id: 14, toplevels: {values: [editorWindow, {lastIpcObject: {class: "Terminal"}},
+                    {title: "Browser\nProfile"}]}},
+                bar.workspaces[1]
+            ];
+            compare(bar.tooltipText, "Workspace 14, 3 windows open\n• Meeting notes\n• Terminal\n• Browser Profile");
+
+            const empty = findChild(bar, "taskbar-workspace-15");
+            mouseMove(empty, empty.width / 2, empty.height / 2);
+            tryCompare(bar, "tooltipText", "Workspace 15, empty");
+
+            const scratchButton = findChild(bar, "taskbar-scratch");
+            mouseMove(scratchButton, scratchButton.width / 2, scratchButton.height / 2);
+            tryCompare(bar, "tooltipText", "Special workspace, 1 window open\n• Scratch terminal");
         }
 
         function test_narrow_bar_keeps_groups_separate_and_tray_reachable() {

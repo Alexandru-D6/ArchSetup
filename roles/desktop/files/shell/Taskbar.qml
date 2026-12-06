@@ -12,7 +12,7 @@ Item {
     property string date: ""
     property int activeWorkspace: 1
     property var workspaces: []
-    property int scratchWindows: 0
+    readonly property var scratchWindows: workspaces.find(workspace => workspace.name === "special:scratch")?.toplevels.values || []
     property bool scratchActive: false
     property bool timeOpen: false
     property bool controlsOpen: false
@@ -47,6 +47,14 @@ Item {
 
     function windowCountLabel(count) {
         return count ? count + (count === 1 ? " window open" : " windows open") : "empty";
+    }
+
+    function workspaceTooltip(summary, windows) {
+        const titles = windows.map(window => {
+            const title = window.title?.trim() || window.wayland?.appId || window.lastIpcObject?.class || "Window";
+            return "• " + title.replace(/[\r\n\u2028\u2029]+/g, " ");
+        });
+        return [summary, ...titles].join("\n");
     }
 
     function updateTooltip(item, hovered) {
@@ -115,12 +123,12 @@ Item {
 
                 BarButton {
                     objectName: "taskbar-scratch"
-                    visible: bar.scratchWindows > 0
+                    visible: bar.scratchWindows.length > 0
                     width: bar.compact ? 24 : 28
                     selected: bar.scratchActive
-                    Accessible.name: "Special workspace, " + bar.windowCountLabel(bar.scratchWindows)
+                    Accessible.name: "Special workspace, " + bar.windowCountLabel(bar.scratchWindows.length)
                     Accessible.selected: selected
-                    tooltipLabel: Accessible.name
+                    tooltipLabel: bar.workspaceTooltip(Accessible.name, bar.scratchWindows)
                     contentItem: Item {
                         SessionIcon {
                             anchors.centerIn: parent
@@ -133,7 +141,7 @@ Item {
                     onClicked: bar.scratchRequested()
                 }
                 Rectangle {
-                    visible: bar.scratchWindows > 0
+                    visible: bar.scratchWindows.length > 0
                     anchors.verticalCenter: parent.verticalCenter
                     width: 1
                     height: 14
@@ -145,15 +153,15 @@ Item {
                         id: workspaceButton
                         required property int index
                         readonly property int workspaceId: bar.firstWorkspace + index
-                        readonly property var workspace: bar.workspaces.find(item => item.id === workspaceId)
-                        readonly property int windowCount: workspace?.toplevels.values.length || 0
+                        readonly property var windows: bar.workspaces.find(item => item.id === workspaceId)?.toplevels.values || []
+                        readonly property int windowCount: windows.length
                         objectName: "taskbar-workspace-" + workspaceId
                         width: Math.max(bar.compact ? 24 : 28, number.implicitWidth + 10)
                         selected: bar.activeWorkspace === workspaceId
                         text: String(workspaceId)
                         Accessible.name: "Workspace " + workspaceId + ", " + bar.windowCountLabel(windowCount)
                         Accessible.selected: selected
-                        tooltipLabel: Accessible.name
+                        tooltipLabel: bar.workspaceTooltip(Accessible.name, windows)
                         onClicked: bar.workspaceRequested(workspaceId)
                         contentItem: Item {
                             Text {

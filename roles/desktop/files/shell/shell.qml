@@ -458,7 +458,6 @@ ShellRoot {
                 reducedMotion: root.preferences.reducedMotion === true
                 workspaces: Hyprland.workspaces.values
                 activeWorkspace: monitor?.activeWorkspace?.id || 1
-                scratchWindows: workspaces.find(workspace => workspace.name === "special:scratch")?.toplevels.values.length || 0
                 scratchActive: monitor?.lastIpcObject.specialWorkspace?.name === "special:scratch"
                 time: desktopTime.snapshot.time || Qt.formatDateTime(clock.date, "HH:mm")
                 shortDate: desktopTime.snapshot.shortDate || Qt.formatDateTime(clock.date, "d MMM")
@@ -502,6 +501,8 @@ ShellRoot {
             }
 
             PopupWindow {
+                id: tooltipPopup
+                readonly property bool multiline: taskbar.tooltipText.includes("\n")
                 color: "transparent"
                 anchor.window: panel
                 anchor.rect.x: {
@@ -516,9 +517,9 @@ ShellRoot {
                 anchor.adjustment: PopupAdjustment.SlideX
                 visible: panel.visible && taskbar.tooltipText !== "" && root.page === ""
                     && !root.controlCenterOpen && !root.timeCenterOpen && !root.configurationOpen
-                implicitWidth: Math.max(1, Math.min(panel.width - 12, Math.ceil(tooltipMetrics.advanceWidth) + 22))
-                implicitHeight: 28
-                TextMetrics { id: tooltipMetrics; text: tooltipText.text; font: tooltipText.font }
+                implicitWidth: Math.max(1, Math.min(panel.width - 12, multiline ? 480 : panel.width,
+                    Math.ceil(tooltipText.implicitWidth) + 22))
+                implicitHeight: multiline ? Math.ceil(tooltipText.implicitHeight) + 12 : 28
                 Rectangle {
                     anchors.fill: parent
                     radius: 8
@@ -531,7 +532,8 @@ ShellRoot {
                         text: taskbar.tooltipText
                         textFormat: Text.PlainText
                         verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
+                        wrapMode: tooltipPopup.multiline ? Text.Wrap : Text.NoWrap
+                        elide: tooltipPopup.multiline ? Text.ElideNone : Text.ElideRight
                         color: root.ink
                         font.family: root.uiFont
                         font.pixelSize: 12
