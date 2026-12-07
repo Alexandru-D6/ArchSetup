@@ -49,6 +49,7 @@ desktop_profile_files:
     - {src: hypridle.conf.j2, dest: hypridle.conf, mode: '0644'}
     - {src: fuzzel.ini.j2, dest: fuzzel.ini, mode: '0644'}
     - {src: kitty.conf.j2, dest: kitty.conf, mode: '0644'}
+    - {src: thunar.css.j2, dest: thunar.css, mode: '0644'}
     - {src: swaync.json.j2, dest: swaync.json, mode: '0644'}
     - {src: swaync.css.j2, dest: swaync.css, mode: '0644'}
 

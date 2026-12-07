@@ -9,7 +9,7 @@
     desktop_profile_entries: >-
       {{ desktop_profile_files.wallpapers + desktop_profile_files.helpers + desktop_profile_files.trees
       + [desktop_profile_files.preferences] + desktop_profile_files.templates }}
-    desktop_generated_files: [.managed, settings-input.lua, theme/kitty.conf]
+    desktop_generated_files: [.managed, settings-input.lua, theme/kitty.conf, theme/thunar.css]
   loop: >-
     {{ ((desktop_profile_entries | map(attribute='dest') | list) + desktop_generated_files)
     | map('regex_replace', '^', desktop_root ~ '/') | list

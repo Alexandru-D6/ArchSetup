@@ -54,6 +54,17 @@
           - desktop_kitty_configuration.stat.lnk_source | default('') == desktop_root + '/theme/kitty.conf'
         fail_msg: Run ./setup.sh install with your desktop profile to normalize the default Kitty configuration.
 
+    - name: Read the user GTK 3 stylesheet
+      ansible.builtin.slurp:
+        src: "{{ desktop_home }}/.config/gtk-3.0/gtk.css"
+      register: desktop_gtk_stylesheet
+
+    - name: Require Thunar to use the managed desktop theme
+      ansible.builtin.assert:
+        that: >-
+          '@import url("../archsetup/theme/thunar.css");' in (desktop_gtk_stylesheet.content | b64decode).splitlines()
+        fail_msg: Run ./setup.sh install with your desktop profile to configure the Thunar theme.
+
     - name: Read the VSCodium launcher flags
       ansible.builtin.slurp:
         src: "{{ desktop_home }}/.config/codium-flags.conf"

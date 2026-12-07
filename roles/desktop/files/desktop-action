@@ -164,7 +164,9 @@ def refresh_theme(state):
     tokens = re.compile('|'.join(colors))
     folder = ROOT / 'theme'
     configurations = ['fuzzel.ini', 'swaync.css', 'hyprlock.conf', 'lock-power.conf', 'kitty.conf']
-    if (ROOT / 'lock-identity.conf').exists(): configurations.append('lock-identity.conf')
+    for name in ('lock-identity.conf', 'thunar.css'):
+        if (ROOT / name).exists():
+            configurations.append(name)
     generated = {}
     for name in configurations:
         lines = (ROOT / name).read_text().splitlines(keepends=True)

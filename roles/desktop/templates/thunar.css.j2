@@ -1,0 +1,97 @@
+/* Generated from the active ArchSetup desktop palette. */
+@define-color archsetup_surface #191620;
+@define-color archsetup_raised #292332;
+@define-color archsetup_ink #eae0f5;
+@define-color archsetup_muted #8c8497;
+@define-color archsetup_outline #45404f;
+@define-color archsetup_accent #c4a7e7;
+@define-color archsetup_selection #423240;
+
+.thunar,
+.thunar .standard-view,
+.thunar .standard-view .view,
+.thunar .preview-pane {
+    background-color: @archsetup_surface;
+    color: @archsetup_ink;
+}
+
+.thunar headerbar,
+.thunar menubar,
+.thunar toolbar,
+.thunar statusbar,
+.thunar .sidebar,
+.thunar .sidebar .view,
+.thunar notebook > header,
+.thunar treeview header button,
+.thunar menu {
+    background-color: @archsetup_raised;
+    background-image: none;
+    border-color: alpha(@archsetup_outline, 0.45);
+    color: @archsetup_ink;
+}
+
+.thunar statusbar,
+.thunar .sidebar .view:disabled,
+.thunar button:disabled,
+.thunar menuitem:disabled,
+.thunar notebook > header tab {
+    color: @archsetup_muted;
+}
+
+.thunar paned > separator {
+    background-color: alpha(@archsetup_outline, 0.45);
+    background-image: none;
+}
+
+.thunar toolbar button,
+.thunar headerbar button,
+.thunar entry {
+    background-color: @archsetup_surface;
+    background-image: none;
+    border-color: alpha(@archsetup_outline, 0.45);
+    color: @archsetup_ink;
+}
+
+.thunar button.flat {
+    background-color: transparent;
+    border-color: transparent;
+}
+
+.thunar .view:selected,
+.thunar .view:selected:backdrop,
+.thunar .sidebar .view:selected,
+.thunar .sidebar .view:selected:backdrop,
+.thunar button:hover,
+.thunar toolbar button:checked,
+.thunar headerbar button:checked,
+.thunar menuitem:hover,
+.thunar notebook > header tab:hover,
+.thunar notebook > header tab:checked,
+.thunar entry selection {
+    background-color: @archsetup_selection;
+    background-image: none;
+    color: @archsetup_ink;
+}
+
+.thunar button:focus,
+.thunar entry:focus,
+.thunar .view {
+    outline-color: @archsetup_accent;
+}
+
+.thunar entry:focus {
+    border-color: @archsetup_accent;
+    box-shadow: inset 0 0 0 1px @archsetup_accent;
+}
+
+.thunar notebook > header tab:checked {
+    box-shadow: inset 0 -2px @archsetup_accent;
+}
+
+.thunar scrollbar slider {
+    background-color: @archsetup_outline;
+}
+
+.thunar scrollbar slider:hover {
+    background-color: @archsetup_accent;
+}

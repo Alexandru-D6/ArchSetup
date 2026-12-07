@@ -535,8 +535,9 @@ The **Light / dark** control switches modes. Set `archsetup_desktop_theme: mater
 in inventory to change the managed default. Explicit theme, light/dark and wallpaper
 choices are stored in user-owned `state.json` and survive Ansible reruns.
 Rose keeps its pink accents with any wallpaper; Material derives an accent from
-the wallpaper. Palettes update the shell, Fuzzel, Kitty (new windows), the SwayNC
-fallback, window borders and both lock screens. The console login uses rose-toned
+the wallpaper. Palettes update the shell, Fuzzel, Kitty (new windows), Thunar,
+the SwayNC fallback, window borders and both lock screens. Thunar picks up the
+updated colors when its process starts. The console login uses rose-toned
 accents from the terminal palette. Generated files live in
 `theme/`; they are rebuilt from managed base templates and user-owned state. Lua `overrides.lua` beside `hyprland.lua` is also user-owned and loaded last.
 Changing defaults should normally happen in inventory rather than managed files.
@@ -555,6 +556,7 @@ Managed paths:
   `settings.json`, `state.json` and `overrides.lua` which remain user-owned.
 - `~/.config/kitty/kitty.conf`: link to the generated managed Kitty theme; the
   previous configuration is retained as `kitty.conf.pre-archsetup`.
+- The Thunar theme import in `~/.config/gtk-3.0/gtk.css`.
 - The password-store flag in `~/.config/codium-flags.conf` when VSCodium is selected.
 - HTTP, HTTPS and HTML keys in `~/.config/mimeapps.list`; other entries are kept.
 - `/usr/local/bin/archsetup-session` and

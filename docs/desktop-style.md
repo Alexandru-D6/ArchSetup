@@ -85,7 +85,7 @@ solid settings window.
 
 Use the same palette roles wherever a managed application supports theming. The
 theme refresh writes `theme/palette.json` for the shell and generates theme files
-for Fuzzel, Kitty, Hyprland window borders and Hyprlock. Extend the managed
+for Fuzzel, Kitty, Thunar, Hyprland window borders and Hyprlock. Extend the managed
 templates and theme generation when adding a supported app. Keep the user's
 theme, mode and wallpaper choices in the existing settings flow.
 [Theme generation](../roles/desktop/files/desktop-action) · [Managed templates](../roles/desktop/templates/) · [Desktop configuration guide](hyprland-desktop.md#configuration-and-controls)

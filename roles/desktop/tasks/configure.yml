@@ -5,8 +5,8 @@
 - name: Render configuration and initialize settings
   ansible.builtin.import_tasks: profile-settings.yml
 
-- name: Configure Kitty and generate the active theme
-  ansible.builtin.import_tasks: kitty-theme.yml
+- name: Generate the active theme and configure managed applications
+  ansible.builtin.import_tasks: application-theme.yml
 
 - name: Validate the desktop and register its session
   ansible.builtin.import_tasks: session.yml

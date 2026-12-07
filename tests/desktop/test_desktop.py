@@ -1852,6 +1852,24 @@ else:
         self.assertTrue(state['light'])
         self.assertEqual((self.profile / 'preferences.json').read_bytes(), managed)
 
+    def test_thunar_uses_the_active_desktop_palette(self):
+        from PIL import Image
+
+        wallpaper = self.profile / 'wallpaper.png'
+        Image.new('RGB', (1, 1), '#15896d').save(wallpaper)
+        for theme in ('rose', 'material'):
+            for light in (True, False):
+                with self.subTest(theme=theme, light=light):
+                    state = {'theme': theme, 'light': light, 'wallpaper': str(wallpaper)}
+                    self.actions.refresh_theme(state)
+                    palette = json.loads((self.profile / 'theme/palette.json').read_text())
+                    css = (self.profile / 'theme/thunar.css').read_text()
+                    for token in ('surface', 'raised', 'ink', 'outline', 'accent', 'muted'):
+                        self.assertIn(f'@define-color archsetup_{token} {palette[token]};', css)
+                    if theme == 'material':
+                        preset = json.loads((self.profile / 'themes.json').read_text())['material']
+                        self.assertNotEqual(palette['accent'], preset['light' if light else 'dark']['accent'])
+
     def test_desktop_background_and_font_are_independent_of_lock_wallpaper(self):
         from PIL import Image
         lock_wallpaper = (ROLE / 'files/assets/lock-wallpaper.jpg').read_bytes()
