@@ -24,6 +24,7 @@ archsetup_cli_packages:
   - wget
   - which
   - vim
+  - nfs-utils
 
 # Bundled applications available in the default desktop session.
 archsetup_bundled_apps:
