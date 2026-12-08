@@ -20,6 +20,7 @@ Item {
         "color": "M14 3l7 7 M13 7l4 4-9 9H4v-4Z M14 6l3-3a2 2 0 0 1 4 4l-3 3",
         "search": "M16.5 10.5a6 6 0 1 1-12 0 6 6 0 0 1 12 0ZM15 15l4.5 4.5",
         "display": "M3 4h18v13H3Z M12 17v4 M8 21h8",
+        "devices": "M3 5h12v10H3Z M5 19h8 M9 15v4 M18 10h4v11h-4Z M19.5 18h1",
         "calendar": "M4 5h16v15H4Z M8 3v4 M16 3v4 M4 10h16 M8 14h2 M14 14h2",
         "scratch": "M12 3l9 9-9 9-9-9Z",
         "bell": "M5 17h14l-2-4V8a5 5 0 0 0-10 0v5Z M10 21h4 M12 1v2",

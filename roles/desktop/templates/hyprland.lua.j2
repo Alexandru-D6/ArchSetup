@@ -12,13 +12,17 @@ hl.monitor({
 local settings_screens = root .. "/settings-screens.lua"
 local screen_file = io.open(settings_screens, "r")
 if screen_file then screen_file:close(); dofile(settings_screens) end
+{% set touchpad = archsetup_desktop_input.touchpad -%}
+{% if archsetup_desktop_touchpad_disable_while_typing is defined -%}
+{% set touchpad = dict(touchpad, disable_while_typing=archsetup_desktop_touchpad_disable_while_typing | bool) -%}
+{% endif -%}
 hl.config({
     input = {
 {% for key, value in archsetup_desktop_input.items() if key != 'touchpad' %}
         {{ key }} = {{ value | to_json }},
 {% endfor %}
         touchpad = {
-{% for key, value in archsetup_desktop_input.touchpad.items() %}
+{% for key, value in touchpad.items() %}
             {{ key }} = {{ value | to_json }},
 {% endfor %}
         },

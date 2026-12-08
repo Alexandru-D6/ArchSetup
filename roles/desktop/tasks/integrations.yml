@@ -39,3 +39,12 @@
     enabled: true
     state: "{{ 'started' if desktop_bluetooth.stat.exists else omit }}"
   when: not ansible_check_mode or 'bluetooth.service' in ansible_facts.services
+
+- name: Enable CUPS on demand for printer management
+  ansible.builtin.systemd_service:
+    name: cups.socket
+    enabled: true
+    state: started
+  when:
+    - "'cups' in desktop_required_packages"
+    - not ansible_check_mode or 'cups.socket' in ansible_facts.services

@@ -74,6 +74,9 @@ archsetup_desktop_packages:
   - bluez
   - bluez-utils
   - blueman
+  - cups
+  - cups-pk-helper
+  - system-config-printer
   - pavucontrol
   - network-manager-applet
   - polkit-gnome

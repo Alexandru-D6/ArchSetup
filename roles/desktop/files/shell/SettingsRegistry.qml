@@ -5,6 +5,7 @@ QtObject {
     id: registry
     property var categories: [
         {id: "general", title: "General", icon: "controls", page: Qt.resolvedUrl("GeneralSettings.qml")},
+        {id: "devices", title: "Devices", icon: "devices", page: Qt.resolvedUrl("DevicesSettings.qml")},
         {id: "screen", title: "Screen", icon: "display", page: Qt.resolvedUrl("ScreenSettings.qml")},
         {id: "notifications", title: "Notifications", icon: "bell", page: Qt.resolvedUrl("NotificationSettings.qml")}
     ]
@@ -43,8 +44,24 @@ QtObject {
             description: "Position the desktop clock and date together. Choose Default, a preset, percentages or Randomize.", keywords: "desktop clock position placement random default move location"},
         {id: "general.clockPlacement.lockScreen", category: "general", section: "Clock placement", label: "Lock-screen clock position",
             description: "Position the lock-screen clock, Locked label and date together, clear of the password controls.", keywords: "lock screen clock position placement random default move location"},
-        {id: "general.keyboard.layouts", category: "general", section: "Keyboard layouts", label: "Available keyboard layouts",
+        {id: "general.keyboard.layouts", category: "devices", section: "Keyboard", label: "Available keyboard layouts",
             description: "Add, remove and reorder layouts and their variants. Alt+Shift switches between applied layouts.", keywords: "keyboard input language layout variant typing test switch xkb"},
+        {id: "general.mouseLeftHanded", category: "devices", section: "Mouse", label: "Left-handed buttons",
+            description: "Swap primary and secondary buttons on compatible pointing devices.", keywords: "mouse left right handed click button"},
+        {id: "general.mouseNaturalScroll", category: "devices", section: "Mouse", label: "Natural mouse scrolling",
+            description: "Reverse the scroll direction of the mouse wheel.", keywords: "mouse wheel invert reverse scroll"},
+        {id: "general.touchpadTapToClick", category: "devices", section: "Touchpad", label: "Tap to click",
+            description: "Tap the touchpad to click without pressing it down.", keywords: "trackpad touchpad tapping button finger"},
+        {id: "general.touchpadNaturalScroll", category: "devices", section: "Touchpad", label: "Natural touchpad scrolling",
+            description: "Move content in the same direction as your fingers.", keywords: "touchpad trackpad invert reverse scroll"},
+        {id: "general.touchpadDisableWhileTyping", category: "devices", section: "Touchpad", label: "Disable touchpad while typing",
+            description: "Prevent accidental pointer movement and taps while you type.", keywords: "trackpad palm rejection detection keyboard input touchpad"},
+        {id: "devices.printers", category: "devices", section: "Printers", label: "Printers", action: "printers",
+            description: "Add USB or network printers and manage print queues.", keywords: "printer printing cups ipp usb print queue"},
+        {id: "devices.bluetooth", category: "devices", section: "Bluetooth", label: "Bluetooth", action: "bluetooth",
+            description: "Pair and manage Bluetooth peripherals.", keywords: "bluetooth wireless pair headset controller peripheral"},
+        {id: "devices.audio", category: "devices", section: "Audio", label: "Audio devices", action: "audio",
+            description: "Choose and configure speakers, headphones and microphones.", keywords: "audio sound input output microphone speaker headset usb"},
         {id: "general.lockPowerRequiresAuth", category: "general", section: "Lock-screen power",
             label: "Require unlock before shutdown or reboot",
             description: "Hide power controls on the lock screen. Unlock and use the desktop session menu to shut down or restart.",

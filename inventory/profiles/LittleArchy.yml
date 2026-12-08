@@ -6,5 +6,7 @@ archsetup_desktop_quickshell_package: quickshell
 archsetup_desktop_manage_login: true
 archsetup_desktop_manage_network: true
 archsetup_desktop_manage_tailscale: true
+# Keep the touchpad responsive while typing.
+archsetup_desktop_touchpad_disable_while_typing: false
 archsetup_desktop_monitors:
   - {output: "", mode: preferred, position: auto, scale: 1.0}

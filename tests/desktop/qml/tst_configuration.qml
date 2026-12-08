@@ -25,6 +25,7 @@ Rectangle {
     SignalSpy { id: previewRequest; target: store; signalName: "previewRequested" }
     SignalSpy { id: screenDecision; target: store; signalName: "screenDecisionRequested" }
     SignalSpy { id: themeRequest; target: configuration; signalName: "colorThemeRequested" }
+    SignalSpy { id: deviceManager; target: configuration; signalName: "deviceManagerRequested" }
 
     TestCase {
         name: "Configuration"
@@ -40,6 +41,11 @@ Rectangle {
                 [fixture.field]: value,
                 "general.timezone": "Europe/Madrid",
                 "general.keyboard.layouts": [{layout: "us", variant: ""}],
+                "general.mouseLeftHanded": false,
+                "general.mouseNaturalScroll": false,
+                "general.touchpadDisableWhileTyping": false,
+                "general.touchpadNaturalScroll": true,
+                "general.touchpadTapToClick": true,
                 "general.clockPlacement.desktop": null,
                 "general.clockPlacement.lockScreen": null,
                 "general.taskbarPosition": "top",
@@ -103,6 +109,7 @@ Rectangle {
             configuration.clearSearch();
             closed.clear(); applyRequest.clear(); previewRequest.clear(); screenDecision.clear();
             themeRequest.clear();
+            deviceManager.clear();
             tryVerify(() => control("settings-lock-power") !== null);
             control("settings-general-scroll").highlightedSetting = "";
             control("settings-general-scroll").contentY = 0;
@@ -116,7 +123,7 @@ Rectangle {
         }
         function test_search_data() {
             return [
-                {tag: "category", query: " GENERAL ", count: 8},
+                {tag: "category", query: " GENERAL ", count: 7},
                 {tag: "aliases and whitespace", query: "  LOGIN   password ", count: 1},
                 {tag: "multiple terms", query: "lock restart", count: 1},
                 {tag: "no matches", query: "nonexistent", count: 0},
@@ -458,7 +465,8 @@ Rectangle {
             compare(store.draft["general.clockPlacement.desktop"], {x: 1, y: 0});
         }
         function test_keyboard_layout_editor_adds_reorders_variants_and_tests_applied_layout() {
-            configuration.loadedPage.revealSetting("general.keyboard.layouts");
+            configuration.revealSetting("general.keyboard.layouts");
+            tryCompare(store, "selectedCategory", "devices");
             const picker = control("keyboard-add-layout");
             picker.query = "spanish";
             const choice = control("keyboard-add-layout-choice");
@@ -487,6 +495,40 @@ Rectangle {
             compare(store.runtime.activeLayout, "English (US)");
             click("settings-revert");
             compare(store.draft["general.keyboard.layouts"], [{layout: "us", variant: ""}]);
+        }
+        function test_device_search_edits_pointer_and_opens_printer_manager_data() {
+            return [{tag: "wide light", narrow: false}, {tag: "narrow dark", narrow: true}];
+        }
+        function test_device_search_edits_pointer_and_opens_printer_manager(data) {
+            if (data.narrow) {
+                fixture.width = 530;
+                fixture.height = 520;
+                configuration.surface = "#21161c";
+                configuration.raised = "#35242c";
+                configuration.textColor = "#f9e2e8";
+                configuration.muted = "#d7b9c4";
+                configuration.accent = "#ffb1c8";
+                configuration.accentText = "#56122e";
+            }
+            configuration.query = "natural mouse";
+            compare(configuration.results.length, 1);
+            configuration.activateResult(0);
+            tryCompare(store, "selectedCategory", "devices");
+            const mouse = control("settings-toggle-general.mouseNaturalScroll");
+            tryCompare(mouse, "activeFocus", true);
+            keyClick(Qt.Key_Space);
+            compare(store.draft["general.mouseNaturalScroll"], true);
+            compare(store.draft["general.touchpadNaturalScroll"], true);
+
+            configuration.query = "print queue";
+            compare(configuration.results.length, 1);
+            configuration.activateResult(0);
+            const printers = control("settings-manage-printers");
+            tryCompare(printers, "activeFocus", true);
+            keyClick(Qt.Key_Space);
+            compare(deviceManager.count, 1);
+            compare(deviceManager.signalArguments[0][0], "printers");
+            compare(store.draft["general.mouseNaturalScroll"], true);
         }
         function test_recovery_preserves_draft_and_adopts_actual_system_revision() {
             store.edit("general.timezone", "Asia/Kathmandu");

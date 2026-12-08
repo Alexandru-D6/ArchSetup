@@ -11,9 +11,18 @@ ShellRoot {
     property bool failed: false
     property bool screenStatusReceived: false
     readonly property string field: "general.lockPowerRequiresAuth"
+    readonly property string touchpadField: "general.touchpadDisableWhileTyping"
     function check(condition, description) {
         if (!condition) { failed = true; console.error("Settings fixture failed: " + description); Qt.quit(); }
         return condition;
+    }
+    function findControl(item, name) {
+        if (item.objectName === name) return item;
+        for (const child of item.children) {
+            const control = findControl(child, name);
+            if (control) return control;
+        }
+        return null;
     }
     Component.onCompleted: Quickshell.watchFiles = false
     Shared.SettingsSource {
@@ -47,6 +56,19 @@ ShellRoot {
             if (root.failed) return;
             if (root.stage === 0 && store.loaded && root.screenStatusReceived) {
                 if (!root.check(store.draft[root.field] === true, "initial defaults")) return;
+                configuration.query = "palm rejection";
+                if (!root.check(configuration.results.length === 1 && configuration.results[0].id === root.touchpadField,
+                                "palm rejection search")) return;
+                configuration.activateResult(0);
+                const toggle = root.findControl(configuration.loadedPage, "settings-toggle-" + root.touchpadField);
+                if (!root.check(store.selectedCategory === "devices" && toggle && toggle.checked && toggle.enabled
+                                && configuration.loadedPage.highlightedSetting === root.touchpadField,
+                                "touchpad toggle revealed with profile default")) return;
+                toggle.click();
+                if (!root.check(store.draft[root.touchpadField] === false && store.dirty, "touchpad toggle edits draft")) return;
+                store.revert();
+                if (!root.check(toggle.checked && !store.dirty, "revert restores the touchpad toggle")) return;
+                toggle.click();
                 store.edit(root.field, false);
                 configuration.query = "LOGIN password";
                 if (!root.check(configuration.results.length === 1 && store.dirty, "search preserves draft")) return;
@@ -54,6 +76,7 @@ ShellRoot {
                 root.stage = 1;
             } else if (root.stage === 1 && !store.busy && !store.dirty && source.preferences.lockPowerRequiresAuth === false) {
                 if (!root.check(!store.error, "apply and file observation")) return;
+                if (!root.check(source.preferences.touchpadDisableWhileTyping === false, "touchpad toggle applied")) return;
                 store.edit(root.field, true);
                 writer.setText(JSON.stringify({schemaVersion: 1, revision: 2, general: {lockPowerRequiresAuth: false}}));
                 root.stage = 2;

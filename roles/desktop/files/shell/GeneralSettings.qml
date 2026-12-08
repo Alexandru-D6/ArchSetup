@@ -27,7 +27,6 @@ Flickable {
             "general.taskbarPosition": [taskbarRow, taskbarPosition],
             "general.clockPlacement.desktop": [desktopRow, desktopPosition],
             "general.clockPlacement.lockScreen": [lockRow, lockPosition],
-            "general.keyboard.layouts": [keyboardRow, keyboardEditor],
             "general.lockPowerRequiresAuth": [powerRow, powerToggle]
         };
         const target = targets[id];
@@ -187,27 +186,6 @@ Flickable {
                 position: page.store.draft["general.clockPlacement.lockScreen"] || null
                 enabled: page.editable
                 onEdited: position => page.store.edit("general.clockPlacement.lockScreen", position)
-            }
-        }
-        SettingsRow {
-            id: keyboardRow
-            objectName: "settings-row-general.keyboard.layouts"
-            Layout.fillWidth: true
-            metadata: page.registry.setting("general.keyboard.layouts")
-            theme: page.theme
-            highlighted: page.highlightedSetting === metadata.id
-            error: page.store.fieldErrors[metadata.id] || ""
-            KeyboardLayoutEditor {
-                id: keyboardEditor
-                objectName: "settings-keyboard"
-                Layout.fillWidth: true
-                theme: page.theme
-                layouts: page.store.draft["general.keyboard.layouts"] || []
-                catalog: page.store.catalog.layouts
-                maximumLayouts: page.store.catalog.maxLayouts
-                activeLayout: page.store.runtime.activeLayout || ""
-                enabled: page.editable && catalog.length > 0
-                onEdited: layouts => page.store.edit("general.keyboard.layouts", layouts)
             }
         }
         Text {

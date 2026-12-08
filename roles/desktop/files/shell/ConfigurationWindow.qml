@@ -33,6 +33,7 @@ FocusScope {
     readonly property color selectionColor: Qt.tint(raised, Qt.alpha(accent, 0.14))
     signal closed()
     signal colorThemeRequested(string themeId)
+    signal deviceManagerRequested(string action)
 
     function focusSearch() { search.forceActiveFocus(); }
     function clearSearch() { search.clear(); focusSearch(); }

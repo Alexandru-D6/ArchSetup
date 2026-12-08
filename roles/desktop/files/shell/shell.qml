@@ -774,6 +774,10 @@ ShellRoot {
                 themeWriter.command = [root.profile + "/bin/desktop-action", "theme-select:" + themeId];
                 themeWriter.running = true;
             }
+            onDeviceManagerRequested: action => {
+                root.configurationOpen = false;
+                root.action(action);
+            }
             onClosed: root.configurationOpen = false
         }
     }

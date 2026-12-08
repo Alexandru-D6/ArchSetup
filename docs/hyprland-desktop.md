@@ -482,14 +482,22 @@ Search matches category names, labels, descriptions and aliases, with every quer
 required. Clearing search retains the current form and its draft.
 
 General includes a searchable system timezone selector with current-time and UTC
-offset preview, ordered keyboard layouts with variants and a typing test, separate
-desktop/lock clock positions, taskbar position, and the lock-screen power policy.
+offset preview, separate desktop and lock-screen clock positions, taskbar position,
+and the lock-screen power policy.
 Choose **Top** or **Bottom** in **Taskbar position** and select **Apply** to move
-the taskbar and save its position. Timezone Apply uses
-the normal system authorization prompt. Keyboard changes apply immediately and
-retain the active layout if it is still available. Alt+Shift switches layouts.
+the taskbar and save its position. Timezone Apply uses the normal system authorization prompt.
+
+Devices groups keyboard layouts and their typing test, mouse button and wheel
+settings, and touchpad scrolling, tapping, and typing behavior. Keyboard changes
+apply immediately and retain the active layout if it is still available.
+Alt+Shift switches layouts.
 Up to four installed layout/variant pairs are supported. Personal or device-specific
 input overrides are reported if they prevent the selected layouts from taking effect.
+Turn off **Disable touchpad while typing** and select **Apply** to keep the
+touchpad responsive during typing. LittleArchy starts with this option off.
+Use **Manage** beside **Printers**, **Bluetooth**, or **Audio devices** to open
+the corresponding system manager. Printer management uses the CUPS service and
+supports adding printers and managing print queues.
 
 Screen configures each active, independent display: resolution, refresh rate,
 scale, rotation/flip and position in logical pixels. Its layout preview selects

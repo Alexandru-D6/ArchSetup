@@ -69,7 +69,7 @@ QtObject {
         if (value !== undefined) value = clone(value);
         draft = Object.assign({}, draft, {[id]: value});
         const errors = Object.assign({}, fieldErrors);
-        if (id === "general.lockPowerRequiresAuth" && typeof value !== "boolean") errors[id] = "Choose enabled or disabled.";
+        if (typeof applied[id] === "boolean" && typeof value !== "boolean") errors[id] = "Choose enabled or disabled.";
         else if (id === "general.timezone" && (!value || !catalog.timezones.some(item => item.id === value))) errors[id] = "Choose an installed timezone.";
         else if (id.indexOf("general.clockPlacement.") === 0 && value !== null && (!value || ![value.x, value.y].every(number => typeof number === "number" && isFinite(number) && number >= 0 && number <= 1))) errors[id] = "Choose a position between 0% and 100%.";
         else if (id === "general.keyboard.layouts" && !validLayouts(value)) errors[id] = "Choose one to four installed, unique layout/variant pairs.";

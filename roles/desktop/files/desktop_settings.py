@@ -21,10 +21,19 @@ POWER_START = '# archsetup-lock-power-start\n'
 POWER_END = '# archsetup-lock-power-end\n'
 TIMEZONE_FIELD = 'general.timezone'
 LAYOUTS_FIELD = 'general.keyboard.layouts'
+TOUCHPAD_FIELD = 'general.touchpadDisableWhileTyping'
+POINTER_OPTIONS = {
+    'mouseLeftHanded': ('left_handed', False),
+    'mouseNaturalScroll': ('natural_scroll', False),
+    'touchpadNaturalScroll': ('touchpad.natural_scroll', True),
+    'touchpadTapToClick': ('touchpad.tap_to_click', True),
+    'touchpadDisableWhileTyping': ('touchpad.disable_while_typing', True),
+}
+POINTER_FIELDS = {'general.' + key: key for key in POINTER_OPTIONS}
 DESKTOP_FIELD = 'general.clockPlacement.desktop'
 LOCK_FIELD = 'general.clockPlacement.lockScreen'
 TASKBAR_FIELD = 'general.taskbarPosition'
-FIELDS = {POWER_FIELD, TIMEZONE_FIELD, LAYOUTS_FIELD, DESKTOP_FIELD, LOCK_FIELD, TASKBAR_FIELD, screens.FIELD}
+FIELDS = {POWER_FIELD, TIMEZONE_FIELD, LAYOUTS_FIELD, DESKTOP_FIELD, LOCK_FIELD, TASKBAR_FIELD, screens.FIELD, *POINTER_FIELDS}
 NOTIFICATION_DEFAULTS = {'position': 'top-right', 'lowBatteryPercentage': 20,
                          'criticalBatteryPercentage': 10, 'suspendPercentage': 3}
 NOTIFICATION_POSITIONS = ('top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right')
@@ -93,6 +102,9 @@ def documents(root):
         if not isinstance(general['keyboard'], dict) or 'layouts' not in general['keyboard']:
             raise SettingsError('schema', 'Invalid keyboard settings in settings.json.')
         validate_layout_shape(general['keyboard']['layouts'])
+    for field, key in POINTER_FIELDS.items():
+        if key in general:
+            validate_pointer_setting(field, general[key])
     if 'screen' in saved:
         try:
             if not isinstance(saved['screen'], dict) or set(saved['screen']) != {'monitors'}:
@@ -136,6 +148,15 @@ def validate_taskbar_position(value):
                             {TASKBAR_FIELD: 'Choose Top or Bottom.'})
 
 
+def validate_pointer_setting(field, value):
+    if type(value) is not bool:
+        raise SettingsError('validation', 'Choose enabled or disabled.', {field: 'Choose enabled or disabled.'})
+
+
+def pointer_overrides(general):
+    return {option: general[key] for key, (option, _) in POINTER_OPTIONS.items() if key in general}
+
+
 def validate_position(value, field):
     if value is not None and (not isinstance(value, dict) or set(value) != {'x', 'y'} or any(
             type(number) not in (int, float) or not math.isfinite(number) or not 0 <= number <= 1
@@ -172,6 +193,9 @@ def resolve(preferences, saved):
     layouts = saved['general'].get('keyboard', {}).get('layouts', default_layouts(preferences))
     effective['keyboardLayouts'] = ','.join(item['layout'] for item in layouts)
     effective['keyboardVariants'] = ','.join(item['variant'] for item in layouts)
+    for key, (_, default) in POINTER_OPTIONS.items():
+        configured = preferences.get(key)
+        effective[key] = saved['general'].get(key, configured if type(configured) is bool else default)
     effective['clockPlacement'] = {'desktop': None, 'lockScreen': None, **saved['general'].get('clockPlacement', {})}
     effective['taskbarPosition'] = saved['general'].get('taskbarPosition', 'top')
     effective['notifications'] = notification_preferences(preferences, saved)
@@ -208,6 +232,7 @@ def snapshot_from(preferences, saved, observed=None):
             'values': {POWER_FIELD: effective['lockPowerRequiresAuth'], TIMEZONE_FIELD: observed['timezone'],
                        DESKTOP_FIELD: effective['clockPlacement']['desktop'], LOCK_FIELD: effective['clockPlacement']['lockScreen'],
                        TASKBAR_FIELD: effective['taskbarPosition'],
+                       **{field: effective[key] for field, key in POINTER_FIELDS.items()},
                        LAYOUTS_FIELD: saved['general'].get('keyboard', {}).get('layouts', default_layouts(preferences)),
                        screens.FIELD: screen_state['values'],
                        **{field: effective['notifications'][key] for field, key in NOTIFICATION_FIELDS.items()}},
@@ -408,6 +433,8 @@ def apply(root, revision, changes):
     if POWER_FIELD in changes and type(changes[POWER_FIELD]) is not bool:
         raise SettingsError('validation', 'Require unlock must be enabled or disabled.',
                             {POWER_FIELD: 'Choose enabled or disabled.'})
+    for field in changes.keys() & POINTER_FIELDS.keys():
+        validate_pointer_setting(field, changes[field])
     if TASKBAR_FIELD in changes:
         validate_taskbar_position(changes[TASKBAR_FIELD])
     for field in (DESKTOP_FIELD, LOCK_FIELD):
@@ -447,6 +474,8 @@ def apply(root, revision, changes):
                 general.setdefault('clockPlacement', {})[field.rsplit('.', 1)[1]] = value
             elif field == LAYOUTS_FIELD:
                 general['keyboard'] = {'layouts': value}
+            elif field in POINTER_FIELDS:
+                general[POINTER_FIELDS[field]] = value
             elif field == screens.FIELD:
                 try:
                     screens.validate(value, observed['screens'])
@@ -462,6 +491,9 @@ def apply(root, revision, changes):
         # locker will generate its private copy from the committed values.
         native_lock_configuration(root, (root / 'hyprlock.conf').read_text(), effective)
         keyboard_changed = LAYOUTS_FIELD in changes and changes[LAYOUTS_FIELD] != current['values'][LAYOUTS_FIELD]
+        pointer_changes = {POINTER_OPTIONS[key][0]: changes[field] for field, key in POINTER_FIELDS.items()
+                           if field in changes and changes[field] != current['values'][field]}
+        input_changed = keyboard_changed or bool(pointer_changes)
         timezone = changes.get(TIMEZONE_FIELD, observed['timezone'])
         timezone_changed = timezone != observed['timezone']
         staged = {}
@@ -472,12 +504,17 @@ def apply(root, revision, changes):
                 screens.prepare(root, staged['settings-screens.lua'])
             except (RuntimeError, subprocess.SubprocessError) as error:
                 raise SettingsError('system', str(error), {screens.FIELD: str(error)}) from None
-        if keyboard_changed:
-            if observed['keyboard'] and observed['keyboard']['file']:
-                raise SettingsError('system', 'A custom keyboard keymap overrides layout selection. Review your input configuration.')
-            staged['settings-input.lua'] = system.input_text(layouts)
+        if keyboard_changed and observed['keyboard'] and observed['keyboard']['file']:
+            raise SettingsError('system', 'A custom keyboard keymap overrides layout selection. Review your input configuration.')
+        if input_changed:
+            staged['settings-input.lua'] = system.input_text(general.get('keyboard', {}).get('layouts'), pointer_overrides(general))
             try:
                 system.validate_input(root, staged['settings-input.lua'])
+            except (RuntimeError, subprocess.SubprocessError) as error:
+                fields = {field: str(error) for field in changes if field == LAYOUTS_FIELD or field in POINTER_FIELDS}
+                raise SettingsError('system', 'Cannot prepare input configuration: ' + str(error), fields) from None
+        if keyboard_changed:
+            try:
                 staged['lock-identity.conf'] = system.command([sys.executable, str(root / 'bin/lock-visuals'), 'render-identity'],
                                                             input=json.dumps(effective), timeout=10)
                 staged['theme/lock-identity.conf'] = themed_lock_text(root, staged['lock-identity.conf'])
@@ -490,7 +527,7 @@ def apply(root, revision, changes):
                    'oldKeyboard': observed['keyboard'], 'oldFiles': {name: (root / name).read_text() if (root / name).exists() else None for name in staged}}
         if screen_changed:
             journal['oldScreens'] = observed['screens']['values']
-        external = keyboard_changed or timezone_changed or screen_changed
+        external = input_changed or timezone_changed or screen_changed
         if external:
             atomic_save(root / '.settings-recovery.json', journal)
         try:
@@ -501,8 +538,9 @@ def apply(root, revision, changes):
             for name, content in staged.items():
                 (root / name).parent.mkdir(exist_ok=True)
                 atomic_text(root / name, content)
-            if keyboard_changed:
-                system.reload_keyboard(layouts, observed['keyboard'])
+            if input_changed:
+                system.reload_input(layouts if keyboard_changed else None, observed['keyboard'],
+                                    pointer_options=pointer_changes)
             if screen_changed:
                 screens.reload(changes[screens.FIELD])
                 screens.confirm(root)
@@ -549,11 +587,13 @@ def rollback(root, journal, interactive=False):
     if 'settings-input.lua' in journal['oldFiles'] and system.in_session():
         try:
             old = journal.get('oldKeyboard')
-            layouts = default_layouts({'keyboardLayouts': old['layout'], 'keyboardVariants': old['variant']}) if old else default_layouts(
-                resolve(*documents(root)))
-            system.reload_keyboard(layouts, old)
+            layouts = None
+            if 'lock-identity.conf' in journal['oldFiles']:
+                layouts = default_layouts({'keyboardLayouts': old['layout'], 'keyboardVariants': old['variant']}) if old else default_layouts(
+                    resolve(*documents(root)))
+            system.reload_input(layouts, old)
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
-            failures.append('Cannot restore keyboard configuration: ' + str(error))
+            failures.append('Cannot restore input configuration: ' + str(error))
     if 'oldScreens' in journal and system.in_session():
         try:
             screens.restore(journal['oldScreens'])
@@ -621,7 +661,7 @@ def sync(root):
         layouts = saved['general'].get('keyboard', {}).get('layouts')
         if layouts is not None:
             validate_layouts(layouts, preferences)
-        content = system.input_text(layouts)
+        content = system.input_text(layouts, pointer_overrides(saved['general']))
         path = root / 'settings-input.lua'
         changed = not path.exists() or path.read_text() != content
         if changed:

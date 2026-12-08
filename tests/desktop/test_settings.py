@@ -168,6 +168,76 @@ class SettingsTests(unittest.TestCase):
         self.assertFalse(settings.sync(self.profile))
         self.assertEqual(settings.snapshot(self.profile)['values'][settings.LAYOUTS_FIELD], layouts)
 
+    def test_touchpad_toggle_uses_profile_default_and_survives_input_regeneration(self):
+        field = settings.TOUCHPAD_FIELD
+        self.assertIs(settings.snapshot(self.profile)['values'][field], True)
+        profile = yaml.safe_load((ROLE.parents[1] / 'inventory/profiles/LittleArchy.yml').read_text())
+        render(self.profile, profile)
+        current = settings.snapshot(self.profile)
+        self.assertIs(current['values'][field], False)
+        self.assertIn('disable_while_typing = false,', (self.profile / 'hyprland.lua').read_text())
+
+        response = self.request({'operation': 'apply', 'revision': current['revision'], 'changes': {field: True}})
+        self.assertIs(response['snapshot']['values'][field], True)
+        generated = self.profile / 'settings-input.lua'
+        self.assertIn('touchpad={disable_while_typing=true}', generated.read_text())
+        self.assertNotIn('kb_layout', generated.read_text())
+
+        layouts = [{'layout': 'es', 'variant': ''}]
+        self.change({settings.LAYOUTS_FIELD: layouts})
+        self.assertIn('touchpad={disable_while_typing=true}', generated.read_text())
+        self.change({field: False})
+        before = generated.read_text()
+        self.assertIn('kb_layout="es",kb_variant=""', before)
+        self.assertIn('touchpad={disable_while_typing=false}', before)
+        render(self.profile, profile)
+        generated.unlink()
+        self.assertTrue(settings.sync(self.profile))
+        self.assertEqual(generated.read_text(), before)
+        self.assertFalse(settings.sync(self.profile))
+        with self.assertRaises(settings.SettingsError) as caught:
+            self.change({field: 'true'})
+        self.assertIn(field, caught.exception.fields)
+        self.assertEqual(generated.read_text(), before)
+
+    def test_touchpad_override_rejected_by_hyprland_rolls_back(self):
+        field = settings.TOUCHPAD_FIELD
+        saved = self.profile / 'settings.json'
+        before = saved.read_bytes()
+        keyboard = {'layout': 'us,us', 'variant': 'euro,altgr-intl', 'file': '/custom-keymap', 'keyboards': []}
+        commands = []
+        real_command = settings.system.command
+
+        def command(arguments, **kwargs):
+            if arguments[0] != 'hyprctl':
+                return real_command(arguments, **kwargs)
+            commands.append(arguments)
+            return json.dumps({'bool': True}) if 'getoption' in arguments else ''
+
+        with patch.object(settings.system, 'in_session', return_value=True), \
+             patch.object(settings.system, 'observe_keyboard', return_value=keyboard), \
+             patch.object(settings.system, 'command', side_effect=command):
+            with self.assertRaisesRegex(settings.SettingsError, r'did not retain input\.touchpad\.disable_while_typing'):
+                self.change({field: False})
+        self.assertIn(['hyprctl', '-j', 'getoption', 'input.touchpad.disable_while_typing'], commands)
+        self.assertEqual(commands.count(['hyprctl', 'reload']), 2)
+        self.assertEqual(saved.read_bytes(), before)
+        self.assertFalse((self.profile / 'settings-input.lua').exists())
+        self.assertFalse((self.profile / '.settings-recovery.json').exists())
+
+    def test_mouse_and_touchpad_settings_generate_independent_input_options(self):
+        changes = {'general.mouseLeftHanded': True, 'general.mouseNaturalScroll': True,
+                   'general.touchpadTapToClick': False, 'general.touchpadNaturalScroll': False}
+        values = self.change(changes)['values']
+        self.assertEqual({field: values[field] for field in changes}, changes)
+        path = self.profile / 'settings-input.lua'
+        content = path.read_text()
+        self.assertIn('left_handed=true,natural_scroll=true', content)
+        self.assertIn('touchpad={natural_scroll=false,tap_to_click=false}', content)
+        path.unlink()
+        self.assertTrue(settings.sync(self.profile))
+        self.assertEqual(path.read_text(), content)
+
     def test_invalid_keyboard_pairs_never_write_generated_or_saved_files(self):
         before = (self.profile / 'settings.json').read_bytes()
         for invalid in [[], None, [{'layout': 'unknown', 'variant': ''}], [{'layout': 'us', 'variant': 'unknown'}],
@@ -187,7 +257,7 @@ class SettingsTests(unittest.TestCase):
              patch.object(settings.system, 'set_timezone', side_effect=set_zone) as setter, \
              patch.object(settings.system, 'observe_keyboard', return_value=old), \
              patch.object(settings.system, 'in_session', return_value=True), \
-             patch.object(settings.system, 'reload_keyboard', side_effect=[RuntimeError('Injected reload failure'), None]):
+             patch.object(settings.system, 'reload_input', side_effect=[RuntimeError('Injected reload failure'), None]):
             with self.assertRaises(settings.SettingsError):
                 self.change({settings.LAYOUTS_FIELD: [{'layout': 'es', 'variant': ''}], settings.TIMEZONE_FIELD: 'Europe/Madrid'})
             self.assertEqual(setter.call_args_list[-1].args, ('Etc/UTC',))
@@ -201,7 +271,7 @@ class SettingsTests(unittest.TestCase):
         old = {'layout': 'us,us', 'variant': 'euro,altgr-intl', 'file': '', 'keyboards': []}
         with patch.object(settings.system, 'observe_keyboard', return_value=old), \
              patch.object(settings.system, 'in_session', return_value=True), \
-             patch.object(settings.system, 'reload_keyboard', side_effect=RuntimeError('Injected failure')):
+             patch.object(settings.system, 'reload_input', side_effect=RuntimeError('Injected failure')):
             with self.assertRaises(settings.SettingsError) as caught:
                 self.change({settings.LAYOUTS_FIELD: [{'layout': 'es', 'variant': ''}]})
         self.assertEqual(caught.exception.code, 'recovery')
@@ -298,11 +368,11 @@ class SettingsTests(unittest.TestCase):
         with patch.object(settings.system, 'in_session', return_value=True), \
              patch.object(settings.system, 'observe_keyboard', return_value=current), \
              patch.object(settings.system, 'command', side_effect=command) as runner:
-            settings.system.reload_keyboard(layouts, previous)
+            settings.system.reload_input(layouts, previous)
             self.assertEqual(runner.call_args_list[-1].args[0], ['hyprctl', 'switchxkblayout', 'keyboard', '1'])
             current['keyboards'][0]['layout'] = 'de'
             with self.assertRaisesRegex(RuntimeError, 'keyboard-specific'):
-                settings.system.reload_keyboard(layouts, previous)
+                settings.system.reload_input(layouts, previous)
 
     def test_defaults_and_overrides_survive_reapplying_defaults(self):
         before_preferences = (self.profile / 'preferences.json').read_bytes()
