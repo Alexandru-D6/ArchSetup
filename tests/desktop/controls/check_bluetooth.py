@@ -199,6 +199,10 @@ try:
     wait_for(lambda p: p['busy'], 'saved device starts connection')
     wait_for(lambda p: not p['busy'] and device(p, KEYBOARD).get('connected'), 'saved device connect')
     assert pair_calls == previous_pairs, 'Saved pairing was overwritten'
+    send('rename', dict(id=KEYBOARD, setting='Office keyboard'))
+    wait_for(lambda p: not p['busy'] and device(p, KEYBOARD).get('name') == 'Office keyboard', 'rename paired device')
+    send('trust', dict(id=KEYBOARD, setting=False))
+    wait_for(lambda p: not p['busy'] and device(p, KEYBOARD).get('trusted') is False, 'remove trust')
     send('disconnect', KEYBOARD); wait_for(lambda p: not p['busy'] and not device(p, KEYBOARD).get('connected'), 'disconnect')
     fail_connect = True
     send('connect', KEYBOARD); wait_for(lambda p: not p['busy'] and 'unavailable' in p['error'], 'connection failure')

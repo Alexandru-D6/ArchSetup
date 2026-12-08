@@ -20,6 +20,8 @@ desktop_profile_files:
   helpers:
     - {src: desktop-action, dest: bin/desktop-action, mode: '0755'}
     - {src: desktop-controls, dest: bin/desktop-controls, mode: '0755'}
+    - {src: desktop_audio.py, dest: bin/desktop_audio.py, mode: '0644'}
+    - {src: desktop-printers, dest: bin/desktop-printers, mode: '0755'}
     - {src: desktop_wifi.py, dest: bin/desktop_wifi.py, mode: '0644'}
     - {src: desktop-bluetooth, dest: bin/desktop-bluetooth, mode: '0755'}
     - {src: desktop-protonvpn, dest: bin/desktop-protonvpn, mode: '0755'}

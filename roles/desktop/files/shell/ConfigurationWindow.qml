@@ -17,6 +17,7 @@ FocusScope {
     property string colorTheme: ""
     property bool colorThemeBusy: false
     property string colorThemeError: ""
+    property var deviceSources: ({})
     property bool inset: true
     property alias query: search.text
     property alias registry: settingsRegistry
@@ -28,12 +29,12 @@ FocusScope {
     readonly property var results: settingsRegistry.search(query)
     readonly property bool confirmingClose: closeDialog.visible
     readonly property var loadedPage: pageLoader.item
+    readonly property string deviceSection: loadedPage?.deviceSection || ""
     readonly property color insetColor: Qt.tint(surface, Qt.alpha(raised, 0.52))
     readonly property color lineColor: Qt.alpha(textColor, 0.16)
     readonly property color selectionColor: Qt.tint(raised, Qt.alpha(accent, 0.14))
     signal closed()
     signal colorThemeRequested(string themeId)
-    signal deviceManagerRequested(string action)
 
     function focusSearch() { search.forceActiveFocus(); }
     function clearSearch() { search.clear(); focusSearch(); }
@@ -77,6 +78,7 @@ FocusScope {
     function handleEscape() {
         if (configuration.store.screenTest) configuration.store.decideScreen(false);
         else if (closeDialog.visible) closeDialog.reject();
+        else if (deviceSection) loadedPage.backToDevices();
         else if (query.length) clearSearch();
         else requestClose();
     }
@@ -231,6 +233,7 @@ FocusScope {
                             ToolTip.delay: 500
                             onClicked: {
                                 if (configuration.searching) configuration.activateResult(index);
+                                else if (modelData.id === "devices" && configuration.deviceSection) configuration.loadedPage.backToDevices();
                                 else configuration.store.selectedCategory = modelData.id;
                             }
                             background: Rectangle {

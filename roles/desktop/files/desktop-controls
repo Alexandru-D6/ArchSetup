@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import desktop_audio
 import desktop_wifi
 
 
@@ -25,11 +26,7 @@ def command(*args, optional=False):
 
 def audio(kind):
     data = json.loads(command('pactl', '-f', 'json', 'list', kind, optional=True) or '[]')
-    return [dict(id=item['name'], name=item.get('description') or item['name'],
-                 muted=item.get('mute', False),
-                 volume=round(sum(channel['value'] for channel in item.get('volume', {}).values())
-                              / max(1, len(item.get('volume', {}))) / 65536 * 100))
-            for item in data if not (kind == 'sources' and item['name'].endswith('.monitor'))]
+    return desktop_audio.devices(data, kind)
 
 
 def snapshot(device=''):
@@ -81,6 +78,12 @@ def apply(request):
 
 def main():
     try:
+        if sys.argv[1:] == ['--audio']:
+            request = json.loads(sys.stdin.readline(65537))
+            if not isinstance(request, dict):
+                raise ValueError('Expected an audio request.')
+            print(json.dumps(dict(ok=True, state=desktop_audio.request(request, command))))
+            return
         request = json.loads(sys.stdin.readline() if sys.argv[1:] == ['--stdin'] else sys.argv[1]) if len(sys.argv) == 2 else {}
         if request.get('action'):
             apply(request)

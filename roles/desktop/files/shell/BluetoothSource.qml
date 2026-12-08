@@ -16,7 +16,7 @@ Item {
         if (!ready || !worker.running) return;
         if (busy && !["scan", "cancel", "respond"].includes(action)) return;
         error = "";
-        if (["power", "pair", "connect", "disconnect", "forget"].includes(action)) busy = true;
+        if (["power", "pair", "connect", "disconnect", "forget", "trust", "rename"].includes(action)) busy = true;
         worker.write(JSON.stringify({action: action, value: value}) + "\n");
     }
     function receive(text) {

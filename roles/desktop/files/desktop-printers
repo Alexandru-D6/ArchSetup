@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Local CUPS queues and jobs with PolicyKit authorization for queue changes."""
+import json
+import re
+import sys
+from urllib.parse import urlsplit
+
+import cups
+from gi.repository import Gio, GLib
+
+
+MECHANISM = 'org.opensuse.CupsPkHelper.Mechanism'
+DEVICE_SCHEMES = ('ipp', 'ipps', 'dnssd', 'usb', 'socket', 'lpd')
+
+
+def authorize(method, signature, *arguments):
+    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+    reply = bus.call_sync(MECHANISM, '/', MECHANISM, method, GLib.Variant(signature, arguments), None,
+                          Gio.DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION, 120000, None)
+    error, *result = reply.unpack()
+    if error:
+        raise ValueError(error)
+    return result
+
+
+def queue_state(connection):
+    default = connection.getDefault()
+    printers = [dict(id=name, name=item.get('printer-info') or name, model=item.get('printer-make-and-model', ''),
+                     location=item.get('printer-location', ''), reason=item.get('printer-state-message', ''),
+                     paused=item.get('printer-state') == cups.IPP_PRINTER_STOPPED,
+                     accepting=item.get('printer-is-accepting-jobs', True), default=name == default)
+                for name, item in sorted(connection.getPrinters().items(), key=lambda pair: pair[0].casefold())]
+    jobs = [dict(id=number, name=job.get('job-name') or f'Job {number}',
+                 printer=job.get('job-printer-uri', '').rsplit('/', 1)[-1],
+                 state={cups.IPP_JOB_PENDING: 'Pending', cups.IPP_JOB_HELD: 'Held',
+                        cups.IPP_JOB_PROCESSING: 'Printing', cups.IPP_JOB_STOPPED: 'Stopped'}.get(job.get('job-state'), 'Queued'),
+                 held=job.get('job-state') == cups.IPP_JOB_HELD)
+            for number, job in sorted(connection.getJobs(my_jobs=True).items())]
+    return dict(printers=printers, jobs=jobs)
+
+
+def discovery(connection):
+    raw, = authorize('DevicesGet', '(iiasas)', 6, 0, DEVICE_SCHEMES, [])
+    devices = [dict(id=uri, name=raw.get('device-info:' + key.split(':', 1)[1]) or uri)
+               for key, uri in raw.items() if key.startswith('device-uri:')]
+    drivers = [dict(id=driver, name=props.get('ppd-make-and-model', [driver])[0])
+               for driver, props in connection.getPPDs2().items() if driver not in ('raw', 'everywhere')]
+    drivers.sort(key=lambda item: item['name'].casefold())
+    drivers.insert(0, dict(id='everywhere', name='IPP Everywhere'))
+    return dict(devices=devices, drivers=drivers)
+
+
+def add_printer(connection, value):
+    name = value.get('id', '').strip()
+    uri = value.get('uri', '').strip()
+    driver = value.get('driver', 'everywhere')
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,126}', name):
+        raise ValueError('Use letters, numbers, periods, underscores or hyphens for the queue name.')
+    target = urlsplit(uri)
+    if target.scheme not in DEVICE_SCHEMES or not target.netloc or target.username or target.password or any(char.isspace() for char in uri):
+        raise ValueError('Choose a discovered printer or enter a printer address such as ipp://printer.local/ipp/print.')
+    if driver == 'everywhere' and target.scheme not in ('ipp', 'ipps', 'dnssd'):
+        raise ValueError('Choose an installed driver for this printer connection.')
+    if driver != 'everywhere' and (driver == 'raw' or driver not in connection.getPPDs2()):
+        raise ValueError('Choose an installed printer driver.')
+    if any(queue.casefold() == name.casefold() for queue in connection.getPrinters()):
+        raise ValueError('A print queue already uses that name.')
+    authorize('PrinterAdd', '(sssss)', name, uri, driver, name, '')
+    try:
+        authorize('PrinterSetEnabled', '(sb)', name, True)
+        authorize('PrinterSetAcceptJobs', '(sbs)', name, True, '')
+    except (GLib.Error, ValueError) as error:
+        raise ValueError(f'Created {name}, but could not enable it for printing. ' + str(error)) from None
+
+
+def apply(connection, state, action, value):
+    if not isinstance(value, dict):
+        raise ValueError('Select a printer or job first.')
+    if action == 'add':
+        add_printer(connection, value)
+        return
+    identifier = value.get('id')
+    if action in ('hold', 'release', 'cancel'):
+        if type(identifier) is not int or not any(job['id'] == identifier for job in state['jobs']):
+            raise ValueError('This print job is no longer available.')
+        if action == 'cancel':
+            connection.cancelJob(identifier)
+        else:
+            connection.setJobHoldUntil(identifier, 'hold' if action == 'hold' else 'no-hold')
+        return
+    if not any(queue['id'] == identifier for queue in state['printers']):
+        raise ValueError('This printer is no longer available.')
+    if action in ('pause', 'resume'):
+        authorize('PrinterSetEnabled', '(sb)', identifier, action == 'resume')
+    elif action == 'default':
+        authorize('PrinterSetDefault', '(s)', identifier)
+    elif action in ('accept', 'reject'):
+        authorize('PrinterSetAcceptJobs', '(sbs)', identifier, action == 'accept', '')
+    elif action == 'remove':
+        authorize('PrinterDelete', '(s)', identifier)
+    elif action == 'test':
+        connection.printTestPage(identifier)
+    else:
+        raise ValueError('Unknown printer action.')
+
+
+def request(payload):
+    if not isinstance(payload, dict):
+        raise ValueError('Expected a printer request.')
+    # Changes authorized by cups-pk-helper apply to the local scheduler.
+    connection = cups.Connection(host='/run/cups/cups.sock')
+    action = payload.get('action')
+    if action == 'discover':
+        return dict(ok=True, **discovery(connection))
+    state = queue_state(connection)
+    if action:
+        apply(connection, state, action, payload.get('value'))
+        state = queue_state(connection)
+    return dict(ok=True, state=state)
+
+
+def main():
+    try:
+        response = request(json.loads(sys.stdin.readline(65537)))
+    except GLib.Error as error:
+        Gio.DBusError.strip_remote_error(error)
+        response = dict(ok=False, error=error.message)
+    except (cups.IPPError, cups.HTTPError, AttributeError, OSError, RuntimeError, TypeError, ValueError) as error:
+        response = dict(ok=False, error=str(error.args[-1]) if error.args else 'CUPS is unavailable.')
+    print(json.dumps(response))
+
+
+if __name__ == '__main__':
+    main()

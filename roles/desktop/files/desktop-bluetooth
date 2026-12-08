@@ -117,7 +117,7 @@ class Bluetooth:
 
     def set_property(self, path, interface, name, value, done):
         self.call(path, 'org.freedesktop.DBus.Properties', 'Set',
-                  GLib.Variant('(ssv)', (interface, name, GLib.Variant('b', value))), done)
+                  GLib.Variant('(ssv)', (interface, name, GLib.Variant('b' if type(value) is bool else 's', value))), done)
 
     def stop_scan(self):
         self.scan_wanted = ''
@@ -174,13 +174,15 @@ class Bluetooth:
             self.call(self.target, DEVICE, 'CancelPairing' if self.operation == 'pair' else 'Disconnect')
             self.finish('Bluetooth operation canceled.')
 
-    def device_action(self, action, path):
+    def device_action(self, action, path, setting=None):
         devices = self.interfaces(DEVICE)
         props = devices.get(path, {})
         if not props or props.get('Adapter') != self.adapter:
             raise ValueError('This Bluetooth device is no longer available. Scan again.')
         if action != 'forget' and not self.state()['bluetoothEnabled']:
             raise ValueError('Turn Bluetooth on first.')
+        if action in ('trust', 'rename') and not props.get('Paired'):
+            raise ValueError('Pair this Bluetooth device first.')
         self.operation, self.target = action, path
         self.operation_revision += 1
         revision = self.operation_revision
@@ -226,6 +228,8 @@ class Bluetooth:
                           GLib.Variant('(os)', (AGENT_PATH, 'KeyboardDisplay')), registered)
         elif action == 'forget':
             self.call(self.adapter, ADAPTER, 'RemoveDevice', GLib.Variant('(o)', (path,)), finish)
+        elif action in ('trust', 'rename'):
+            self.set_property(path, DEVICE, 'Trusted' if action == 'trust' else 'Alias', setting, finish)
         else:
             self.call(path, DEVICE, 'Connect' if action == 'connect' else 'Disconnect', done=finish, timeout=30000)
         self.publish()
@@ -315,6 +319,16 @@ class Bluetooth:
                 if not isinstance(value, str):
                     raise ValueError('Select a Bluetooth device first.')
                 self.device_action(action, value)
+            elif action in ('trust', 'rename'):
+                if not isinstance(value, dict) or not isinstance(value.get('id'), str):
+                    raise ValueError('Select a Bluetooth device first.')
+                setting = value.get('setting')
+                if action == 'trust' and type(setting) is not bool:
+                    raise ValueError('Choose whether to trust this device.')
+                if action == 'rename' and (not isinstance(setting, str) or not 1 <= len(setting.strip()) <= 64
+                                           or any(not char.isprintable() for char in setting)):
+                    raise ValueError('Enter a device name of 1 to 64 characters.')
+                self.device_action(action, value['id'], setting.strip() if action == 'rename' else setting)
             else:
                 raise ValueError('Unknown Bluetooth action.')
         except (ValueError, TypeError, AttributeError, GLib.Error) as error:

@@ -31,6 +31,27 @@ class ControlTests(unittest.TestCase):
             with self.assertRaises(ValueError): controls.apply(dict(action='output', value='disconnected'))
             command.assert_not_called()
 
+    def test_audio_mixer_routes_playback_and_checks_card_profiles(self):
+        items = {'sinks': [{'index': 3, 'name': 'Speakers'}, {'index': 4, 'name': 'Headphones'}],
+                 'sink_inputs': [{'index': 7, 'sink': 3, 'properties': {'application.name': 'Player'}}],
+                 'cards': [{'name': 'card', 'active_profile': 'stereo', 'profiles': {
+                     'stereo': {'description': 'Stereo'}, 'headset': {'description': 'Headset'},
+                     'disconnected': {'available': 'no'}}}]}
+        with patch.object(controls, 'command', side_effect=[json.dumps({'default_sink_name': 'Speakers'}), json.dumps(items)]) as command:
+            state = controls.desktop_audio.snapshot(command)
+        self.assertEqual(state['output'], 'Speakers')
+        self.assertEqual(state['playback'][0]['output'], 'Speakers')
+        with patch.object(controls, 'command') as command:
+            for action, value, expected in (
+                    ('route', dict(kind='playback', id='7', setting='Headphones'), ('move-sink-input', '7', 'Headphones')),
+                    ('volume', dict(kind='playback', id='7', setting=35), ('set-sink-input-volume', '7', '35%')),
+                    ('profile', dict(kind='card', id='card', setting='headset'), ('set-card-profile', 'card', 'headset'))):
+                controls.desktop_audio.apply(dict(action=action, value=value), state, command)
+                self.assertEqual(command.call_args.args, ('pactl', '--', *expected))
+            with self.assertRaises(ValueError):
+                controls.desktop_audio.apply(dict(action='profile', value=dict(kind='card', id='card', setting='disconnected')), state, command)
+            self.assertEqual(command.call_count, 3)
+
     def test_actions_validate_values_before_running_commands(self):
         for request in [dict(action='volume', value=-1), dict(action='volume', value=101), dict(action='volume', value=True),
                         dict(action='wifi', value='off'), dict(action='mic', value='toggle'), dict(action='bad')]:
@@ -58,6 +79,33 @@ class ControlTests(unittest.TestCase):
             controls.apply(dict(action='wifi-connect', value=value))
             wifi.assert_called_once_with('wifi-connect', value)
             command.assert_not_called()
+
+    def test_device_panel_runs_actions_queued_during_a_refresh(self):
+        if not shutil.which('qs') or not shutil.which('dbus-run-session'):
+            self.skipTest('Quickshell and D-Bus are required')
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory)
+            shutil.copy2(FILES / 'shell/DeviceSettingsSource.qml', fixture)
+            shutil.copy2(Path(__file__).parent / 'controls/device-settings-source.qml', fixture / 'shell.qml')
+            helper = fixture / 'helper'
+            helper.write_text(f'''#!{sys.executable}
+import json, sys, time
+action = json.load(sys.stdin).get('action')
+if not action:
+    time.sleep(0.2)
+if action == 'discover':
+    print(json.dumps(dict(ok=True, devices=[dict(id='ipp://test')], drivers=[])))
+else:
+    print(json.dumps(dict(ok=True, state=dict(paused=action == 'pause'))))
+''')
+            helper.chmod(0o755)
+            runtime = fixture / 'runtime'
+            runtime.mkdir(mode=0o700)
+            environment = dict(os.environ, QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software', XDG_RUNTIME_DIR=str(runtime))
+            result = subprocess.run(['dbus-run-session', '--', 'qs', '-p', directory], env=environment,
+                                    capture_output=True, text=True, timeout=8)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('ARCHSETUP_DEVICE_SOURCE_OK', result.stdout + result.stderr)
 
     def test_quickshell_sends_requests_over_stdin_and_refreshes_after_errors(self):
         if not shutil.which('qs') or not shutil.which('dbus-run-session'):

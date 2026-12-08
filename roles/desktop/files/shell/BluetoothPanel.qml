@@ -8,6 +8,7 @@ ColumnLayout {
     required property var theme
     property var snapshot: ({})
     property bool ready: false
+    property bool advanced: false
     property bool busy: false
     property string operation: ""
     property string error: ""
@@ -22,12 +23,13 @@ ColumnLayout {
     signal controlRequested(string action, var value)
     spacing: 10
     onVisibleChanged: { selectedId = ""; confirmingForget = false; code.clear(); }
-    onSelectedIdChanged: { confirmingForget = false; code.clear(); }
+    onSelectedIdChanged: { confirmingForget = false; code.clear(); deviceAlias.clear(); }
     onPromptChanged: code.clear()
     function respond(value) { controlRequested("respond", value); code.clear(); }
+    function focusPrimary() { backButton.forceActiveFocus(); }
     RowLayout {
         Layout.fillWidth: true
-        SettingsButton { objectName: "bluetooth-back"; theme: bluetooth.theme; text: "Back"; Accessible.name: "Back to quick actions"; onClicked: bluetooth.backRequested() }
+        SettingsButton { id: backButton; objectName: "bluetooth-back"; theme: bluetooth.theme; text: "Back"; Accessible.name: bluetooth.advanced ? "Back to devices" : "Back to quick actions"; onClicked: bluetooth.backRequested() }
         Text { text: "Bluetooth"; font.family: bluetooth.theme.uiFont; font.pixelSize: 17; font.weight: Font.DemiBold; color: bluetooth.theme.textColor; Layout.fillWidth: true }
         SettingsButton {
             objectName: "bluetooth-power"; theme: bluetooth.theme; text: bluetooth.powered ? "Turn off" : "Turn on"
@@ -113,6 +115,38 @@ ColumnLayout {
             text: bluetooth.device?.connected ? "Disconnect" : bluetooth.device?.paired ? "Connect" : "Pair and connect"
             enabled: bluetooth.ready && !bluetooth.busy && bluetooth.powered && bluetooth.device !== null
             onClicked: bluetooth.controlRequested(bluetooth.device.connected ? "disconnect" : bluetooth.device.paired ? "connect" : "pair", bluetooth.device.id)
+        }
+        ColumnLayout {
+            visible: bluetooth.advanced && bluetooth.device?.paired === true
+            Layout.fillWidth: true
+            SettingsField {
+                id: deviceAlias
+                objectName: "bluetooth-device-alias"
+                theme: bluetooth.theme
+                Layout.fillWidth: true
+                placeholderText: "New device name"
+                Accessible.name: placeholderText
+                maximumLength: 64
+                enabled: bluetooth.ready && bluetooth.powered && !bluetooth.busy
+                onAccepted: if (renameDevice.enabled) renameDevice.click()
+            }
+            SettingsButton {
+                id: renameDevice
+                objectName: "bluetooth-rename"
+                theme: bluetooth.theme
+                Layout.fillWidth: true
+                text: "Rename device"
+                enabled: bluetooth.ready && bluetooth.powered && !bluetooth.busy && deviceAlias.text.trim() !== ""
+                onClicked: bluetooth.controlRequested("rename", {id: bluetooth.device.id, setting: deviceAlias.text.trim()})
+            }
+            SettingsButton {
+                objectName: "bluetooth-trust"
+                theme: bluetooth.theme
+                Layout.fillWidth: true
+                text: bluetooth.device?.trusted ? "Remove trust" : "Trust device"
+                enabled: bluetooth.ready && bluetooth.powered && !bluetooth.busy
+                onClicked: bluetooth.controlRequested("trust", {id: bluetooth.device.id, setting: !bluetooth.device.trusted})
+            }
         }
         SettingsButton {
             objectName: "bluetooth-forget"; theme: bluetooth.theme; text: "Forget device"; Layout.fillWidth: true

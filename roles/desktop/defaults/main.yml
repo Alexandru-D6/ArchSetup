@@ -76,7 +76,7 @@ archsetup_desktop_packages:
   - blueman
   - cups
   - cups-pk-helper
-  - system-config-printer
+  - python-pycups
   - pavucontrol
   - network-manager-applet
   - polkit-gnome

@@ -552,8 +552,20 @@ ShellRoot {
     ControlSource { id: controls; profile: root.profile; active: root.controlCenterOpen }
     VpnSource { id: vpn; profile: root.profile; active: root.controlCenterOpen }
     BluetoothSource {
-        id: bluetooth; profile: root.profile; active: root.controlCenterOpen
-        discovery: root.controlCenterOpen && controlCenter.bluetoothDetails
+        id: bluetooth; profile: root.profile
+        readonly property bool inConfiguration: root.configurationOpen && configurationWindow.deviceSection === "bluetooth"
+        active: root.controlCenterOpen || inConfiguration
+        discovery: (root.controlCenterOpen && controlCenter.bluetoothDetails) || inConfiguration
+    }
+    DeviceSettingsSource {
+        id: printerSettings
+        command: [root.profile + "/bin/desktop-printers"]
+        active: root.configurationOpen && configurationWindow.deviceSection === "printers"
+    }
+    DeviceSettingsSource {
+        id: audioSettings
+        command: [root.profile + "/bin/desktop-controls", "--audio"]
+        active: root.configurationOpen && configurationWindow.deviceSection === "audio"
     }
     NotificationSource { id: notificationSource; profile: root.profile; active: false; panelOpen: root.controlCenterOpen }
     BatteryMonitor {
@@ -742,6 +754,7 @@ ShellRoot {
 
     PanelWindow {
         id: configurationPanel
+        readonly property bool authorizingPrinter: ["discover", "add", "pause", "resume", "accept", "reject", "default", "remove"].includes(printerSettings.operation)
         visible: root.configurationOpen
         screen: Quickshell.screens.find(s => s.name === root.configurationScreenName) || Quickshell.screens[0]
         onScreenChanged: if (screen && root.configurationOpen) root.configurationScreenName = screen.name
@@ -749,8 +762,9 @@ ShellRoot {
         implicitHeight: Math.min(840, (screen?.height || 840) - ((screen?.height || 840) < 400 ? 16 : 80))
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: "archsetup-configuration"
-        WlrLayershell.layer: settingsStore.busy && !settingsStore.screenTest ? WlrLayer.Bottom : WlrLayer.Top
-        WlrLayershell.keyboardFocus: root.page === "" && !root.controlCenterOpen && !root.timeCenterOpen && (!settingsStore.busy || settingsStore.screenTest) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.layer: authorizingPrinter || (settingsStore.busy && !settingsStore.screenTest) ? WlrLayer.Bottom : WlrLayer.Top
+        WlrLayershell.keyboardFocus: root.page === "" && !root.controlCenterOpen && !root.timeCenterOpen
+            && !authorizingPrinter && (!settingsStore.busy || settingsStore.screenTest) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
         ConfigurationWindow {
             id: configurationWindow
@@ -768,15 +782,12 @@ ShellRoot {
             colorTheme: root.palette.theme || root.userState.theme || root.preferences.defaultTheme || "rose"
             colorThemeBusy: themeWriter.running
             colorThemeError: colorThemes.length ? themeWriter.error : "Color themes are unavailable."
+            deviceSources: ({printers: printerSettings, bluetooth: bluetooth, audio: audioSettings})
             onColorThemeRequested: themeId => {
                 if (themeWriter.running) return;
                 themeWriter.error = "";
                 themeWriter.command = [root.profile + "/bin/desktop-action", "theme-select:" + themeId];
                 themeWriter.running = true;
-            }
-            onDeviceManagerRequested: action => {
-                root.configurationOpen = false;
-                root.action(action);
             }
             onClosed: root.configurationOpen = false
         }

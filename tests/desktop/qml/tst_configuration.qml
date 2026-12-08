@@ -12,10 +12,32 @@ Rectangle {
     signal typedLayouts(list<var> value)
     onTypedLayouts: value => store.edit("general.keyboard.layouts", value)
     SettingsStore { id: store }
+    component DeviceFixture: QtObject {
+        property bool ready: true
+        property bool busy: false
+        property string error: ""
+        property var snapshot: ({})
+        property var request: null
+        function change(action, value) { request = {action: action, value: value}; }
+    }
+    DeviceFixture {
+        id: printers
+        snapshot: ({printers: [{id: "Office", name: "Office printer", paused: false, accepting: true, default: true}], jobs: []})
+    }
+    DeviceFixture {
+        id: audio
+        snapshot: ({outputs: [{id: "speaker", name: "Speakers", volume: 60, muted: false}], output: "speaker", inputs: [], playback: [], cards: []})
+    }
+    DeviceFixture {
+        id: bluetooth
+        snapshot: ({bluetoothEnabled: true, bluetoothAvailable: true, bluetoothDevices: [
+            {id: "keyboard", name: "Keyboard", address: "00:11:22:33:44:55", paired: true, trusted: false}]})
+    }
     ConfigurationWindow {
         id: configuration
         anchors.fill: parent
         store: store
+        deviceSources: ({printers: printers, audio: audio, bluetooth: bluetooth})
         colorThemes: [{id: "rose", name: "Rose"}, {id: "material", name: "Material"}]
         visible: false
         onClosed: visible = false
@@ -25,7 +47,6 @@ Rectangle {
     SignalSpy { id: previewRequest; target: store; signalName: "previewRequested" }
     SignalSpy { id: screenDecision; target: store; signalName: "screenDecisionRequested" }
     SignalSpy { id: themeRequest; target: configuration; signalName: "colorThemeRequested" }
-    SignalSpy { id: deviceManager; target: configuration; signalName: "deviceManagerRequested" }
 
     TestCase {
         name: "Configuration"
@@ -109,7 +130,7 @@ Rectangle {
             configuration.clearSearch();
             closed.clear(); applyRequest.clear(); previewRequest.clear(); screenDecision.clear();
             themeRequest.clear();
-            deviceManager.clear();
+            printers.request = null; audio.request = null; bluetooth.request = null;
             tryVerify(() => control("settings-lock-power") !== null);
             control("settings-general-scroll").highlightedSetting = "";
             control("settings-general-scroll").contentY = 0;
@@ -523,12 +544,32 @@ Rectangle {
             configuration.query = "print queue";
             compare(configuration.results.length, 1);
             configuration.activateResult(0);
-            const printers = control("settings-manage-printers");
-            tryCompare(printers, "activeFocus", true);
-            keyClick(Qt.Key_Space);
-            compare(deviceManager.count, 1);
-            compare(deviceManager.signalArguments[0][0], "printers");
+            tryCompare(configuration, "deviceSection", "printers");
+            tryCompare(control("settings-device-back"), "activeFocus", true);
+            const pause = control("settings-printer-pause");
+            verify(pause !== null);
+            pause.click();
+            compare(printers.request, {action: "pause", value: {id: "Office"}});
+            keyClick(Qt.Key_Escape);
+            tryCompare(configuration, "deviceSection", "");
+            tryCompare(control("settings-manage-printers"), "activeFocus", true);
             compare(store.draft["general.mouseNaturalScroll"], true);
+        }
+        function test_bluetooth_and_audio_have_embedded_controls() {
+            configuration.revealSetting("devices.bluetooth");
+            tryCompare(configuration, "deviceSection", "bluetooth");
+            control("bluetooth-device-00:11:22:33:44:55").click();
+            const trust = control("bluetooth-trust");
+            tryCompare(trust, "visible", true);
+            trust.click();
+            compare(bluetooth.request, {action: "trust", value: {id: "keyboard", setting: true}});
+
+            configuration.revealSetting("devices.audio");
+            tryCompare(configuration, "deviceSection", "audio");
+            tryCompare(control("settings-audio-output"), "currentValue", "speaker");
+            verify(configuration.visible);
+            control("settings-device-back").click();
+            tryCompare(configuration, "deviceSection", "");
         }
         function test_recovery_preserves_draft_and_adopts_actual_system_revision() {
             store.edit("general.timezone", "Asia/Kathmandu");

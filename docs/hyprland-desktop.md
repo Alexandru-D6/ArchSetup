@@ -496,8 +496,18 @@ input overrides are reported if they prevent the selected layouts from taking ef
 Turn off **Disable touchpad while typing** and select **Apply** to keep the
 touchpad responsive during typing. LittleArchy starts with this option off.
 Use **Manage** beside **Printers**, **Bluetooth**, or **Audio devices** to open
-the corresponding system manager. Printer management uses the CUPS service and
-supports adding printers and managing print queues.
+its panel inside Configuration. **Back** returns to Devices. Changes in these
+panels take effect as you make them. **Apply** saves pending keyboard, mouse, and
+touchpad changes.
+
+- **Printers** can discover printers, add a queue by address, pause or resume a
+  queue, select the default, print a test page, and manage your jobs. Queue
+  changes can prompt for system authorization. Legacy printers need an installed
+  CUPS driver.
+- **Bluetooth** includes scanning, pairing, connection controls, and battery
+  status. Select a paired device to rename it or change its trust setting.
+- **Audio devices** controls default outputs and microphones, volume and mute,
+  per-app playback routing, and hardware profiles.
 
 Screen configures each active, independent display: resolution, refresh rate,
 scale, rotation/flip and position in logical pixels. Its layout preview selects
